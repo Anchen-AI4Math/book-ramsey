@@ -46,6 +46,8 @@ struct Flip {
 struct Graph {
     int n;
     int limits[2];  // Blue, red.
+    int minimum_degree = 0;
+    int maximum_degree;
     Mask full;
     std::array<Mask, max_order> red{};
     std::vector<std::pair<int, int>> edges;
@@ -53,11 +55,13 @@ struct Graph {
     std::array<int, max_edges> pages{};
     std::array<int, max_edges> excess{};
     std::array<int, max_edges> position{};
+    std::array<bool, max_edges> locked{};
     std::vector<int> violations;
     Score score{};
 
     Graph(int order, int red_limit, int blue_limit)
-        : n(order), limits{blue_limit, red_limit}, full((Mask{1} << n) - 1) {
+        : n(order), limits{blue_limit, red_limit}, maximum_degree(n == 25 ? 11 : 13),
+          full((Mask{1} << n) - 1) {
         position.fill(-1);
         for (int u = 0; u < n; ++u) {
             for (int v = u + 1; v < n; ++v) {
@@ -149,10 +153,12 @@ struct Graph {
     }
 
     bool allowed(int edge) const {
+        if (locked[edge]) return false;
         const auto endpoints = edges[edge];
-        const int maximum = n == 25 ? 11 : 13;
-        return is_red(edge) ||
-               (count(red[endpoints.first]) < maximum && count(red[endpoints.second]) < maximum);
+        const int u = count(red[endpoints.first]);
+        const int v = count(red[endpoints.second]);
+        return is_red(edge) ? u > minimum_degree && v > minimum_degree
+                            : u < maximum_degree && v < maximum_degree;
     }
 
     int propose(Random& random) const {
@@ -166,6 +172,29 @@ struct Graph {
         return ids[pick(random, 2) ? endpoints.first : endpoints.second][__builtin_ctz(bits)];
     }
 };
+
+// Two disjoint red edges can exchange endpoints without changing any degree.
+// Intermediate single flips are internal to this move.
+bool switch_edges(Graph& graph, Random& random) {
+    const int first = pick(random, static_cast<int>(graph.edges.size()));
+    const int second = pick(random, static_cast<int>(graph.edges.size()));
+    if (graph.locked[first] || graph.locked[second] ||
+        !graph.is_red(first) || !graph.is_red(second)) return false;
+    int u = graph.edges[first].first;
+    int v = graph.edges[first].second;
+    int x = graph.edges[second].first;
+    int y = graph.edges[second].second;
+    if (u == x || u == y || v == x || v == y) return false;
+    if (pick(random, 2)) std::swap(x, y);
+    const int add1 = graph.ids[u][x];
+    const int add2 = graph.ids[v][y];
+    if (graph.locked[add1] || graph.locked[add2] ||
+        graph.is_red(add1) || graph.is_red(add2)) return false;
+    for (int edge : {first, second, add1, add2}) {
+        graph.apply(edge, graph.preview(edge));
+    }
+    return true;
+}
 
 struct Rewire {
     int second;
@@ -246,6 +275,32 @@ Graph start(Random& random, int order, const std::string& kind, const std::strin
     return graph;
 }
 
+Graph rooted_start(const std::string& colors, const std::string& locks, int minimum, int maximum) {
+    Graph graph(25, 2, 9);
+    if (colors.size() != graph.edges.size() || locks.size() != graph.edges.size() ||
+        (maximum != 9 && maximum != 10) || minimum != (maximum == 9 ? 7 : 6)) {
+        throw std::runtime_error("Invalid rooted start parameters");
+    }
+    graph.minimum_degree = minimum;
+    graph.maximum_degree = maximum;
+    for (std::size_t edge = 0; edge < graph.edges.size(); ++edge) {
+        if ((colors[edge] != '0' && colors[edge] != '1') ||
+            (locks[edge] != '0' && locks[edge] != '1')) {
+            throw std::runtime_error("Invalid rooted edge bit");
+        }
+        if (colors[edge] == '1') graph.toggle(graph.edges[edge].first, graph.edges[edge].second);
+        graph.locked[edge] = locks[edge] == '1';
+    }
+    for (int v = 0; v < graph.n; ++v) {
+        const int degree = count(graph.red[v]);
+        if (degree < minimum || degree > maximum || (v == 0 && degree != maximum)) {
+            throw std::runtime_error("Rooted start violates degree constraints");
+        }
+    }
+    graph.initialize();
+    return graph;
+}
+
 void record(const Graph& graph, int step) {
     std::cout << "{\"event\":\"best\",\"step\":" << step
               << ",\"violated_spines\":" << graph.score.first
@@ -281,16 +336,11 @@ bool memory_pressure() {
 #endif
 }
 
-void search(int order, int seed, int steps, int max_seconds, const std::string& mode,
-            const std::string& kind, const std::string& seed_bits) {
-    if ((order != 25 && order != 26) || seed < 0 || steps < 1 || max_seconds < 1 ||
-        (mode != "tabu" && mode != "anneal" && mode != "rewire") ||
-        (kind != "random" && kind != "bipartite" && kind != "schlafli" &&
-         (kind != "published" || order != 25 || seed_bits.empty()))) {
+void search(Graph graph, Random& random, int steps, int max_seconds, const std::string& mode) {
+    if (steps < 1 || max_seconds < 1 ||
+        (mode != "tabu" && mode != "anneal" && mode != "rewire")) {
         throw std::runtime_error("Invalid search parameters");
     }
-    Random random(seed);
-    auto graph = start(random, order, kind, seed_bits);
     auto incumbent = graph;
     std::array<int, max_edges> taboo_until{};
     Score best = graph.score;
@@ -301,6 +351,7 @@ void search(int order, int seed, int steps, int max_seconds, const std::string& 
     const bool tabu = rewire || mode == "tabu";
     int perturb_at = 35000;
     int perturbations = 0;
+    int degree_switches = 0;
     const char* reason = "steps";
     while (step < steps && best.first > 0) {
         if ((step & 4095) == 0 && memory_pressure()) {
@@ -317,8 +368,12 @@ void search(int order, int seed, int steps, int max_seconds, const std::string& 
             taboo_until.fill(0);
             const int flips = 4 + pick(random, 25);
             for (int flip = 0; flip < flips; ++flip) {
-                const int edge = pick(random, static_cast<int>(graph.edges.size()));
-                if (graph.allowed(edge)) graph.apply(edge, graph.preview(edge));
+                if (switch_edges(graph, random)) {
+                    ++degree_switches;
+                } else {
+                    const int edge = pick(random, static_cast<int>(graph.edges.size()));
+                    if (graph.allowed(edge)) graph.apply(edge, graph.preview(edge));
+                }
                 if (graph.score < best) {
                     best = graph.score;
                     incumbent = graph;
@@ -369,6 +424,7 @@ void search(int order, int seed, int steps, int max_seconds, const std::string& 
     if (best.first == 0) reason = "found";
     std::cout << "{\"event\":\"end\",\"step\":" << step << ",\"reason\":\"" << reason << '"'
               << ",\"perturbations\":" << perturbations
+              << ",\"degree_switches\":" << degree_switches
               << ",\"violated_spines\":" << best.first
               << ",\"excess_pages\":" << best.second << "}" << std::endl;
 }
@@ -447,17 +503,44 @@ void self_test() {
         check_cache(graph);
     }
     if (paired < 300) throw std::runtime_error("Rewire control moved too few pairs");
+    int switches = 0;
+    for (int trial = 0; trial < 4096; ++trial) {
+        std::array<int, max_order> degree{};
+        for (int v = 0; v < graph.n; ++v) degree[v] = count(graph.red[v]);
+        graph.locked[trial % graph.edges.size()] = true;
+        if (switch_edges(graph, random)) {
+            ++switches;
+            for (int v = 0; v < graph.n; ++v) {
+                if (degree[v] != count(graph.red[v])) throw std::runtime_error("Switch changes degree");
+            }
+            check_cache(graph);
+        }
+        graph.locked[trial % graph.edges.size()] = false;
+    }
+    if (switches == 0) throw std::runtime_error("Switch control moved no edges");
     std::cout << "1024 five-vertex initializations, 23552 flips and " << paired
-              << " paired moves cross-checked" << std::endl;
+              << " paired moves and " << switches << " degree switches cross-checked" << std::endl;
 }
 
 int main(int argc, char** argv) {
     try {
         if (argc == 2 && std::string(argv[1]) == "check") {
             self_test();
+        } else if (argc == 9 && std::string(argv[1]) == "rooted") {
+            Random random(std::stoull(argv[2]));
+            auto graph = rooted_start(argv[5], argv[6], std::stoi(argv[7]), std::stoi(argv[8]));
+            search(graph, random, std::stoi(argv[3]), std::stoi(argv[4]), "rewire");
         } else if (argc == 7 || argc == 8) {
-            search(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]),
-                   argv[5], argv[6], argc == 8 ? argv[7] : "");
+            const int order = std::stoi(argv[1]);
+            const std::string kind = argv[6];
+            if ((order != 25 && order != 26) ||
+                (kind != "random" && kind != "bipartite" && kind != "schlafli" &&
+                 (kind != "published" || order != 25 || argc != 8))) {
+                throw std::runtime_error("Invalid unrooted start parameters");
+            }
+            Random random(std::stoull(argv[2]));
+            auto graph = start(random, order, kind, argc == 8 ? argv[7] : "");
+            search(graph, random, std::stoi(argv[3]), std::stoi(argv[4]), argv[5]);
         } else {
             throw std::runtime_error(
                 "Usage: heuristic check | ORDER SEED STEPS MAX_SECONDS MODE START [SEED_BITS]");
