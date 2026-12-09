@@ -22,7 +22,10 @@ theorem blocked (f : CNF Nat) (a : Nat → Bool) (p : Nat) (ys : List Nat)
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hl
   have ay : a y = true := by simpa using value
   have edge := atClause _ (Array.contains_iff_mem.mp (List.all_eq_true.mp pairs y hy))
-  cases hp : a p <;> simp_all [CNF.Clause.eval_cons]
+  change ((a y == false) || ((a p == false) || false)) = true at edge
+  cases hp : a p with
+  | false => rfl
+  | true => simp [ay, hp] at edge
 
 /-- Original clause and literal ordering. A DIMACS variable k has Lean index k−1. -/
 def archived : CNF Nat := ⟨#[
@@ -38,17 +41,19 @@ theorem archived_unsat : archived.Unsat := by
   cases h : archived.eval a with
   | false => rfl
   | true =>
-    have noFirst := blocked archived a PIVOT_0 firstChoices h (by rfl) (by rfl)
-    have noSecond := blocked archived a PIVOT_1 secondChoices h (by rfl) (by rfl)
+    have noFirst := blocked archived a PIVOT_0 firstChoices h (by decide +kernel) (by decide +kernel)
+    have noSecond := blocked archived a PIVOT_1 secondChoices h (by decide +kernel) (by decide +kernel)
     have atClause : ∀ c ∈ archived.clauses, CNF.Clause.eval a c = true :=
       Array.all_eq_true_iff_forall_mem.mp h
     have pivotClause := atClause [(PIVOT_0, true), (PIVOT_1, true)]
-      (Array.contains_iff_mem.mp (by rfl))
+      (Array.contains_iff_mem.mp (by decide +kernel))
     simp [noFirst, noSecond] at pivotClause
 
 /-- Removing only DIMACS clause 2 admits the explicit assignment below. -/
 theorem without_choice_sat :
     (⟨archived.clauses.eraseIdx 1⟩ : CNF Nat).Sat
-      (fun i => i != PIVOT_0 && i != PIVOT_1) := by rfl
+      (fun i => i != PIVOT_0 && i != PIVOT_1) := by
+  unfold CNF.Sat
+  decide +kernel
 
 end ArchivedEightCycle
