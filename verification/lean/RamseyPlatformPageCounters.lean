@@ -27,8 +27,11 @@ noncomputable def redBit (G : SimpleGraph (Fin n)) (u v : Fin n) : Bool := by
 
 theorem redBit_symm (G : SimpleGraph (Fin n)) (u v : Fin n) : redBit G u v = redBit G v u := by
   classical
-  simp only [redBit]
-  exact decide_congr ⟨fun h => h.symm, fun h => h.symm⟩
+  by_cases edge : G.Adj u v
+  · have reverse : G.Adj v u := edge.symm
+    simp [redBit, edge, reverse]
+  · have reverse : ¬ G.Adj v u := fun e => edge e.symm
+    simp [redBit, edge, reverse]
 
 def coloredGraph (G : SimpleGraph (Fin n)) (color : Bool) : SimpleGraph (Fin n) :=
   if color then G else Gᶜ
@@ -65,7 +68,10 @@ theorem pageCount_eq_common (G : SimpleGraph (Fin n)) (color : Bool) (u v : Fin 
     · rintro ⟨hu,hv⟩
       refine ⟨⟨hu.ne.symm,hv.ne.symm⟩, ?_⟩
       exact (page_bit_iff G color u v w hu.ne.symm hv.ne.symm spine).2 ⟨hu,hv⟩
-  rw [← same, List.toFinset_card_of_nodup ((List.nodup_finRange n).filter _ |>.filter _)]
+  have nodup : (pageList G color u v).Nodup := by
+    unfold pageList thirdVertices
+    exact ((List.nodup_finRange n).filter _).filter _
+  rw [← same, List.toFinset_card_of_nodup nodup]
   simp [pageList, trueCount, graphPageInputs, List.countP_map, List.countP_eq_length_filter,
     Function.comp_def, literalTrue]
 
