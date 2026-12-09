@@ -45,10 +45,14 @@ def execute(command, env, timeout=60):
                 break
             except subprocess.TimeoutExpired:
                 min_free = min(min_free,free_bytes())
-                if min_free < RESERVE or time.monotonic()-started >= timeout:
+                elapsed = time.monotonic() - started
+                if min_free < RESERVE or elapsed >= timeout:
                     child.kill()
                     child.communicate()
-                    raise RuntimeError("Lean subprocess reached its time or system memory limit")
+                    if min_free < RESERVE:
+                        raise RuntimeError(f"Lean stopped after {elapsed:.1f}s with {min_free//(1<<20)} MiB "
+                                           f"available, below the {RESERVE//(1<<20)} MiB reserve")
+                    raise RuntimeError(f"Lean reached its {timeout}s per-module time limit")
         return child.returncode,text.strip(),round(time.monotonic()-started,3),min_free//(1<<20)
 
 

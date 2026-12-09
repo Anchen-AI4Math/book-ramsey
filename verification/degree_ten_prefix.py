@@ -97,7 +97,7 @@ def lean_leaf(out, i, keys, suffix):
         proofs.extend([f"private theorem rest{j} : mapped keys tail{j} = {goal}.drop {off} :=",
                        f"  mapped_append_slice keys rows{j} tail{j+1} {goal} {off} {size} block{j} rest{j+1}"])
     proofs.extend([f"theorem decoded : mapped keys clauses = {goal} := by",
-                   "  simpa only [List.drop_zero] using rest0", "#print axioms decoded"])
+                   "  simpa only [clauses, List.drop_zero] using rest0", "#print axioms decoded"])
     emit(name, parts, proofs)
     return name
 
@@ -112,7 +112,7 @@ def aggregate(out, names):
     src += ["theorem decoded (i : Fin 6) : mapped (keys i) (clauses i) = template i := by",
             "  have allCases : ∀ j : Fin 6, j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by decide",
             "  rcases allCases i with h | h | h | h | h | h"]
-    src.extend("  · subst i; exact " + leaf + ".decoded" for leaf in names)
+    src.extend("  · subst i; simpa only [keys, clauses] using " + leaf + ".decoded" for leaf in names)
     src += ["theorem archived_common_unsat (common : CNF Nat)",
             "    (old : ∀ v, common.VarMem v → v < cutoff)",
             "    (refuted : ∀ i, (common ++ (⟨(clauses i).toArray⟩ : CNF Nat)).Unsat) : common.Unsat :=",
@@ -226,32 +226,48 @@ def run():
                         "axioms":read_axioms(log,{expected[name]}) if name in expected else {},
                         "seconds":seconds,"minimum_available_mib":free})
 
+    checker=lean.with_name("leanchecker"+lean.suffix)
+
+    def replay_module(name):
+        rc,log,_,_=execute([checker,"--verbose",name],env,timeout=120)
+        (out/(name+"-kernel.log")).write_text(log+"\n",encoding="utf8")
+        check(rc==0 and f"replaying {name}" in log, "Kernel replay failed for "+name)
+        replay.append(name)
+
+    def checkpoint():
+        newest = out / "progress.tmp"
+        newest.write_text(json.dumps({"compiled":records,"replayed":replay,
+            "proved_intervals":[INTERVALS[i] for i in completed],"failures":failures},indent=2)+"\n",
+            encoding="utf8")
+        newest.replace(out/"progress.json")
+
     for name in [*DEPS,core]:
         compile_module(name)
-    replay.append(core)
+    replay_module(core)
+    checkpoint()
+    print('::orx:: {"phase":"suffix","step":0,"of":6,"m":{"kernel_suffixes":0}}',flush=True)
     for i in sorted(range(6), key=lambda j: report["leaves"][j]["suffix_clauses"]):
         name = names[i]
         support = [name+"Data", *(p.stem for p in sorted(out.glob(name+"Part*.lean")))]
         try:
             for module in [*support,name]:
                 compile_module(module)
-                replay.append(module)
+            for module in [*support,name]:
+                replay_module(module)
         except ValueError as error:
             failures[name] = str(error)
+            checkpoint()
             print(f"Interval {INTERVALS[i]} did not elaborate: {error}",flush=True)
             continue
         completed.append(i)
+        checkpoint()
         print("Concrete interval suffix",INTERVALS[i],report["leaves"][i]["suffix_clauses"],flush=True)
         print("::orx:: "+json.dumps({"phase":"suffix","step":len(completed),"of":6,
                                      "m":{"kernel_suffixes":len(completed)}}),flush=True)
     if not failures:
         compile_module(final)
-        replay.append(final)
-    checker=lean.with_name("leanchecker"+lean.suffix)
-    for name in replay:
-        rc,log,_,_=execute([checker,"--verbose",name],env,timeout=120)
-        (out/(name+"-kernel.log")).write_text(log+"\n",encoding="utf8")
-        check(rc==0 and f"replaying {name}" in log, "Kernel replay failed for "+name)
+        replay_module(final)
+        checkpoint()
     print("::orx:: "+json.dumps({"phase":"replay","step":len(replay),"of":len(replay),
                                   "m":{"replayed_modules":len(replay)}}),flush=True)
     receipt={"toolchain":version,"limits":limits,"factor_sha256":sha(out/"factor.json"),
