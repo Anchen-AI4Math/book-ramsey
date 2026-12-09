@@ -11,7 +11,7 @@
 
 using Row = uint32_t;
 using Graphs = std::array<uint64_t,3>;
-using Budget = std::array<int,6>;
+using Budget = std::array<int,18>;
 using Domain = std::array<std::vector<Row>,19>;
 const Row Free=(1u<<19)-1, Full=(1u<<25)-1;
 const int pair4[6][2]={{0,1},{0,2},{0,3},{1,2},{1,3},{2,3}};
@@ -23,7 +23,7 @@ int group_cap[3][4]{}, residual[6][19]{};
 uint64_t support[3][19][16]{};
 Graphs initial_graphs{};
 Budget initial_budget{};
-bool checking=false, expired=false;
+bool checking=false, expired=false, exact_table=false;
 std::vector<unsigned char> proof;
 size_t cursor=0, visited=0, node_max=0;
 std::chrono::steady_clock::time_point deadline;
@@ -48,6 +48,16 @@ bool initialize(){
         }
         if(slack<0) return false;
         initial_budget[f-19]=slack;
+    }
+    if(exact_table){
+        for(int i=0;i<3;++i){
+            int total=0;
+            for(int g=0;g<4;++g){
+                initial_budget[6+4*i+g]=group_cap[i][g];
+                total+=group_cap[i][g];
+            }
+            if(total!=initial_budget[i]) throw std::runtime_error("incorrect exact deficit sum");
+        }
     }
     for(int x=0;x<19;++x){
         forbid_red[x]=1u<<x;
@@ -95,7 +105,12 @@ bool fits(int x,Row r,const Graphs& graphs,const Budget& budget){
     for(int g=0;g<3;++g) if(!(graphs[g]&support[g][x][(r>>(4*g))&15])) return false;
     for(int f=0;f<6;++f){
         int delta=deficit(x,r,f);
-        if(delta<0 || delta>budget[f] || (f<3 && delta>group_cap[f][std::min(3,x/4)])) return false;
+        if(delta<0 || delta>budget[f]) return false;
+        if(f<3){
+            int g=std::min(3,x/4);
+            int group_left=exact_table ? budget[6+4*f+g] : group_cap[f][g];
+            if(delta>group_left) return false;
+        }
     }
     return true;
 }
@@ -135,7 +150,10 @@ bool compatible(int x,Row r,int y,Row s){
 }
 
 bool solve(Row left,const Domain& domains,const Graphs& graphs,const Budget& budget){
-    if(!left) return true;
+    if(!left){
+        if(exact_table) for(int i=6;i<18;++i) if(budget[i]) return false;
+        return true;
+    }
     ++visited;
     if(!checking && (visited>node_max || (visited%32==0 && std::chrono::steady_clock::now()>=deadline))){
         expired=true; return false;
@@ -157,7 +175,11 @@ bool solve(Row left,const Domain& domains,const Graphs& graphs,const Budget& bud
         Graphs ng=graphs;
         Budget nb=budget;
         for(int g=0;g<3;++g) ng[g]&=support[g][x][(r>>(4*g))&15];
-        for(int f=0;f<6;++f) nb[f]-=deficit(x,r,f);
+        for(int f=0;f<6;++f){
+            int d=deficit(x,r,f);
+            nb[f]-=d;
+            if(exact_table && f<3) nb[6+4*f+std::min(3,x/4)]-=d;
+        }
         Domain next;
         for(Row ys=rest;ys;ys&=ys-1){
             int y=__builtin_ctz(ys);
@@ -176,6 +198,11 @@ int main(int argc,char** argv){
     for(auto& m:known) if(!(std::cin>>m)) return 3;
     for(auto& row:group_cap) for(auto& k:row) if(!(std::cin>>k)) return 3;
     for(auto& g:initial_graphs) if(!(std::cin>>g)) return 3;
+    std::string variant;
+    if(std::cin>>variant){
+        if(variant!="exact") return 3;
+        exact_table=true;
+    }
     checking=std::string(argv[2])=="replay";
     if(checking){
         std::ifstream input(argv[1],std::ios::binary);
