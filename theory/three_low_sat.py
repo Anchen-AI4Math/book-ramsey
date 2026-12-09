@@ -26,6 +26,7 @@ CONFLICTS = 150_000
 SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
+SCHEDULED_CASE = 1
 
 
 def bound(formula, literals, maximum, condition=None):
@@ -149,10 +150,44 @@ def read_cases():
     return selected
 
 
+def path_constraints(formula, edges, columns):
+    """Add the path endpoints' saturated codegrees in disjoint groups."""
+    ids = {edge: index for index, edge in enumerate(edges, 1)}
+    masks = dict(enumerate(columns, 3))
+    t, = (z for z, mask in masks.items() if mask & 5 == 5)
+    x = [z for z, mask in masks.items() if mask & 5 == 1]
+    y = [z for z, mask in masks.items() if mask & 5 == 4]
+    z_group = [z for z, mask in masks.items() if mask & 5 == 0]
+    b = (masks[t] >> 1) & 1
+
+    for u, mask in masks.items():
+        to_x = [edge_id(ids, u, v) for v in x if v != u]
+        to_y = [edge_id(ids, u, v) for v in y if v != u]
+        to_z = [edge_id(ids, u, v) for v in z_group if v != u]
+        if u == t:
+            targets = (2 - b, 2 - b, 3 + b)
+        else:
+            a, m, c = (mask >> bit & 1 for bit in range(3))
+            to_t = edge_id(ids, u, t)
+            to_x.append(to_t)
+            to_y.append(to_t)
+            to_z.append(-to_t)
+            targets = (3 - a - m, 3 - c - m, 4 + m)
+        for literals, target in zip((to_x, to_y, to_z), targets):
+            interval(formula, literals, target, target)
+
+    midpoint = [edge_id(ids, t, u) for u, mask in masks.items() if u != t and mask & 2]
+    bound(formula, midpoint, 1 - b)
+
+
 def case_instance(case):
-    return instance(low_neighbors(tuple(map(tuple, case["low_red_edges"]))),
-                    case["exterior_masks"], [8] * 3 + [9] * 22, 2, 9,
-                    exact_red=case["exact_red"], exact_blue=case["exact_blue"], low_slack=True)
+    columns = case["exterior_masks"]
+    formula, edges = instance(low_neighbors(tuple(map(tuple, case["low_red_edges"]))),
+                              columns, [8] * 3 + [9] * 22, 2, 9,
+                              exact_red=case["exact_red"], exact_blue=case["exact_blue"], low_slack=True)
+    if case["low_graph"] == "P3":
+        path_constraints(formula, edges, columns)
+    return formula, edges
 
 
 def controls():
@@ -321,12 +356,16 @@ def main():
     print(json.dumps(limits), flush=True)
     conflict_limit = min(CONFLICTS, 500 * limits["memory_limit_mib"])
     proof_limit = min(PROOF_LIMIT, (limits["memory_limit_mib"] << 20) // 8)
-    selected = read_cases()
+    assigned = read_cases()
+    selected = [case for case in assigned if case["index"] == SCHEDULED_CASE]
+    if len(selected) != 1:
+        raise ValueError("Schedule exactly one attachment class")
     count = controls()
     solver = solver_path()
     version = subprocess.check_output([str(solver), "--version"], text=True, timeout=10).strip()
     proof_check = proof_control(solver)
     options = dict(solver_version=version, solver_sha256=digest(solver), case_count=len(selected),
+                   assigned_case_count=len(assigned), scheduled_cases=[SCHEDULED_CASE],
                    seed=SEED, conflict_limit=conflict_limit, per_case_seconds=SECONDS,
                    proof_limit_bytes=proof_limit,
                    controls=count, proof_control=proof_check, cases_sha256=digest(SPEC))

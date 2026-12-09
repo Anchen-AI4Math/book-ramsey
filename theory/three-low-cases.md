@@ -94,9 +94,23 @@ the two rows of any equal-attachment pair, with their common edge
 omitted, enforces a necessary condition for that choice. Every feasible
 completion has a relabelling satisfying these row comparisons.
 
+For the two path classes let $t$ be the only exterior red neighbor
+shared by the endpoints. Split the other exterior vertices into $X$
+and $Y$, the red neighbors of the first and last endpoint respectively,
+and $Z$, the remaining vertices. For a vertex $u\ne t$ let $a,m,c$ be
+its attachment bits and let $q$ indicate the red edge $ut$. Saturation
+of the two endpoint codegrees gives $d_X(u)+q=3-a-m$ and
+$d_Y(u)+q=3-c-m$. Subtracting these from the exterior degree gives
+$d_Z(u)-q=3+m$. The encoder writes the last equality as
+$d_Z(u)+(1-q)=4+m$. At $t$ itself the three degrees are
+$2-b,2-b,3+b$, where $b$ is the middle attachment bit of $t$.
+At most $1-b$ red edges from $t$ go to other exterior neighbors of the
+midpoint, whose two low red neighbors are already common to the pair.
+
 The single-attachment triangle class with multiplicities
 $(4,6,6,0,6,0,0,0)$ is assigned to a separate search. The completion
 driver for the other six classes is [three_low_sat.py](three_low_sat.py).
+The initial managed run schedules attachment class 1 only.
 From the checkout, run its controls with
 
     python -m theory.three_low_sat --controls
