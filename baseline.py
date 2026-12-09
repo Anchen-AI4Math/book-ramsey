@@ -41,3 +41,5 @@ if __name__ == "__main__":
     print('::orx:: {"phase":"verify","step":1,"of":1,"m":{"witness_order":22,"violated_spines":0}}')
     import subprocess
     subprocess.run(["py", "-3.12", "experiments/reproduce.py"], check=True)
+    from experiments.extend import run
+    run()
