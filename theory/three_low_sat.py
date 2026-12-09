@@ -28,6 +28,7 @@ SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
 SCHEDULED_CASE = 2
+SCHEDULED_SUBCASES = (1,)
 
 
 def bound(formula, literals, maximum, condition=None):
@@ -354,7 +355,8 @@ def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subc
                 child.kill()
                 child.wait()
     record.update(status="UNKNOWN", stop_reason=reason, exit_code=child.returncode,
-                  elapsed_seconds=round(monotonic() - start, 3), command=args)
+                  elapsed_seconds=round(monotonic() - start, 3), command=args,
+                  proof_bytes=proof.stat().st_size if proof.exists() else 0)
     if child.returncode == 20:
         record.update(status="UNSAT", lrat=replay(cnf, proof), proof_sha256=digest(proof))
     elif child.returncode == 10:
@@ -403,11 +405,15 @@ def main():
     limits = restrict(memory_mib=512, minimum_mib=160)
     print(json.dumps(limits), flush=True)
     conflict_limit = min(CONFLICTS, 500 * limits["memory_limit_mib"])
-    proof_limit = min(PROOF_LIMIT, (limits["memory_limit_mib"] << 20) // 8)
+    # The proof is written to disk and replayed as a stream inside the capped job.
+    proof_limit = PROOF_LIMIT
     assigned = read_cases()
     case, = [row for row in assigned if row["index"] == SCHEDULED_CASE]
     splits = representatives(case)
-    total = len(splits)
+    selected = [(index, split) for index, split in enumerate(splits, 1) if index in SCHEDULED_SUBCASES]
+    total = len(selected)
+    if total != len(SCHEDULED_SUBCASES) or not total:
+        raise ValueError("Schedule distinct, valid subcase numbers")
     conflict_limit //= total
     proof_limit //= total
     seconds = SECONDS / total
@@ -417,6 +423,7 @@ def main():
     proof_check = proof_control(solver)
     options = dict(solver_version=version, solver_sha256=digest(solver), case_count=1, subcase_count=total,
                    assigned_case_count=len(assigned), scheduled_cases=[SCHEDULED_CASE],
+                   class_subcase_count=len(splits), scheduled_subcases=SCHEDULED_SUBCASES,
                    seed=SEED, per_subcase_conflicts=conflict_limit, per_subcase_seconds=seconds,
                    per_subcase_proof_limit_bytes=proof_limit,
                    controls=count, proof_control=proof_check, cases_sha256=digest(SPEC))
@@ -431,21 +438,21 @@ def main():
     records = []
     counts = Counter()
     progress(0, total)
-    for subcase, split in enumerate(splits, 1):
+    for subcase, split in selected:
         if free_bytes() < RESERVE:
             break
         record = run_case(case, case_folder(out, case["index"], subcase),
                           solver, conflict_limit, proof_limit, seconds, subcase=subcase, split=split)
         records.append(record)
         counts[record["status"]] += 1
-        print(json.dumps({k: record[k] for k in ("case", "subcase", "status", "elapsed_seconds", "stop_reason")}),
+        print(json.dumps({k: record[k] for k in ("case", "subcase", "status", "elapsed_seconds", "stop_reason", "proof_bytes")}),
               flush=True)
         progress(len(records), total, certified_unsat=counts["UNSAT"],
                  found_witness=counts["SAT"])
         if record["status"] == "SAT":
             break
     output = dict(options, cases=records, counts=dict(counts),
-                  class_excluded=counts["UNSAT"] == total,
+                  class_excluded=counts["UNSAT"] == len(splits),
                   unresolved=total - counts["UNSAT"] - counts["SAT"])
     (out / "manifest.json").write_text(json.dumps(output, indent=2), encoding="utf-8")
     print(json.dumps({"counts": counts, "unresolved": output["unresolved"],
