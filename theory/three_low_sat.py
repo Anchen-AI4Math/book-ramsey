@@ -180,13 +180,33 @@ def path_constraints(formula, edges, columns):
     bound(formula, midpoint, 1 - b)
 
 
-def case_instance(case):
+def forbid_path_cliques(formula, edges, rows, columns):
+    """A red K4 would need all three low vertices, which induce a path."""
+    ids = {edge: index for index, edge in enumerate(edges, 1)}
+    for vertices in combinations(range(3 + len(columns)), 4):
+        literals = []
+        for u, v in combinations(vertices, 2):
+            if u >= 3:
+                literals.append(-ids[u, v])
+                continue
+            known_red = (rows[u] >> v) & 1 if v < 3 else (columns[v - 3] >> u) & 1
+            if not known_red:
+                break
+        else:
+            formula.clause(*literals)
+
+
+def case_instance(case, *, forbid_k4=False):
     columns = case["exterior_masks"]
-    formula, edges = instance(low_neighbors(tuple(map(tuple, case["low_red_edges"]))),
-                              columns, [8] * 3 + [9] * 22, 2, 9,
+    rows = low_neighbors(tuple(map(tuple, case["low_red_edges"])))
+    formula, edges = instance(rows, columns, [8] * 3 + [9] * 22, 2, 9,
                               exact_red=case["exact_red"], exact_blue=case["exact_blue"], low_slack=True)
     if case["low_graph"] == "P3":
         path_constraints(formula, edges, columns)
+    if forbid_k4:
+        if case["low_graph"] != "P3":
+            raise ValueError("The red K4 exclusion requires a low-degree path")
+        forbid_path_cliques(formula, edges, rows, columns)
     return formula, edges
 
 
@@ -276,12 +296,13 @@ def decode_model(case, edges, model):
 
 def run_case(case, folder, solver, conflict_limit, proof_limit):
     folder.mkdir()
-    formula, edges = case_instance(case)
+    forbid_k4 = case["low_graph"] == "P3"
+    formula, edges = case_instance(case, forbid_k4=forbid_k4)
     cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
     model, log = folder / "model.out", folder / "solver.log"
     formula.write(cnf)
     record = dict(case=case["index"], low_graph=case["low_graph"],
-                  attachment_counts=case["attachment_counts"], edge_variables=len(edges),
+                  attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
                   variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf))
     del formula
     args = [str(solver), "--plain", "--lrat", "--no-binary", "--no-colors", f"--seed={SEED}",
@@ -333,7 +354,7 @@ def audit(folder):
         source = folder / f'case-{case["index"]:02d}'
         with TemporaryDirectory() as temp:
             check = Path(temp) / "formula.cnf"
-            formula, _ = case_instance(case)
+            formula, _ = case_instance(case, forbid_k4=record.get("forbid_k4", False))
             formula.write(check)
             if digest(check) != record["cnf_sha256"] or digest(source / "formula.cnf") != digest(check):
                 raise ValueError(f'Case {case["index"]} did not reproduce')

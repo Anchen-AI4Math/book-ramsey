@@ -107,6 +107,15 @@ $2-b,2-b,3+b$, where $b$ is the middle attachment bit of $t$.
 At most $1-b$ red edges from $t$ go to other exterior neighbors of the
 midpoint, whose two low red neighbors are already common to the pair.
 
+For the two path classes, a red $K_4$ is impossible. Every external
+vertex can have at most one red neighbor in a red $K_4$, since each of
+its six red edges already has two red pages. Thus the four red degrees
+sum to at most $12+21=33$. With three degree-eight vertices in the
+whole graph and all other degrees nine, this requires all three low
+vertices in the clique. Their induced path prevents this. The optional
+CNF clauses exclude each four-set whose fixed edges are all red.
+The manifest records whether the encoder used these clauses.
+
 The single-attachment triangle class with multiplicities
 $(4,6,6,0,6,0,0,0)$ is assigned to a separate search. The completion
 driver for the other six classes is [three_low_sat.py](three_low_sat.py).
