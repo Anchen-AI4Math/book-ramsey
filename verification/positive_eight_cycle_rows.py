@@ -115,7 +115,7 @@ def prepare(work):
 
 
 def run():
-    caps = restrict(1300, 470)
+    caps = restrict(1300, 680, concurrent_jobs=1)
     print("local resources", caps, flush=True)
     env = dict(os.environ, LEAN_NUM_THREADS="1")
     env.pop("ORX_RUN_ID", None)

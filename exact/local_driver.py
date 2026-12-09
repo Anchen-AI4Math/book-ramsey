@@ -50,10 +50,10 @@ def check_pressure():
         raise RuntimeError("Stopped the restricted audit to restore the 2 GiB system reserve")
 
 
-def restrict(memory_mib=128, minimum_mib=64):
-    """One CPU and at most half of available headroom, shared with one other run."""
+def restrict(memory_mib=128, minimum_mib=64, *, concurrent_jobs=2):
+    """One CPU and an equal share of available memory after the system reserve."""
     available = free_bytes()
-    limit = min(memory_mib * MIB, (available - RESERVE) // 2)
+    limit = min(memory_mib * MIB, (available - RESERVE) // concurrent_jobs)
     if limit < minimum_mib * MIB:
         raise RuntimeError(f"Insufficient headroom: {available // MIB} MiB free")
     if os.name == "nt":
