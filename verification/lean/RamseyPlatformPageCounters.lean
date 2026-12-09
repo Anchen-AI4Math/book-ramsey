@@ -72,8 +72,9 @@ theorem pageCount_eq_common (G : SimpleGraph (Fin n)) (color : Bool) (u v : Fin 
     unfold pageList thirdVertices
     exact ((List.nodup_finRange n).filter _).filter _
   rw [← same, List.toFinset_card_of_nodup nodup]
-  simp [pageList, trueCount, graphPageInputs, List.countP_map, List.countP_eq_length_filter,
-    Function.comp_def, literalTrue]
+  have beqTrue (x : Bool) : (x == true) = x := by cases x <;> rfl
+  simp only [trueCount, graphPageInputs, List.countP_map, Function.comp_def, literalTrue, beqTrue]
+  rw [List.countP_eq_length_filter] <;> rfl
 
 theorem pageCount_zero_of_color_mismatch (G : SimpleGraph (Fin n)) (color : Bool)
     (u v : Fin n) (spine : redBit G u v ≠ color) :
