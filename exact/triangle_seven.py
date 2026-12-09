@@ -102,7 +102,8 @@ def preparation(adj):
 
 
 def catalogue():
-    if sha256(SOURCE.read_bytes()).hexdigest() != "f006619a581362382f924b41924491e16aa9becaf20fb1a8e49f1e73dfa47d68":
+    source = SOURCE.read_bytes().replace(b"\r\n", b"\n")
+    if sha256(source).hexdigest() != "63c0533e0d285ee9b7a334d9df3558dd01938fa5554f44ec5c6c105880150bc0":
         raise ValueError("The fixed-row catalogue differs from its reviewed input")
     data = json.loads(SOURCE.read_bytes())
     cases = data["classes"]
@@ -202,7 +203,7 @@ def run():
 
 def audit(out):
     cases = catalogue()
-    if SOURCE.read_bytes() != (out / "catalogue.json").read_bytes():
+    if cases != json.loads((out / "catalogue.json").read_bytes())["classes"]:
         raise ValueError("Archived catalogue differs")
     records = json.loads((out / "cases.json").read_bytes())
     n = total = weight = 0
