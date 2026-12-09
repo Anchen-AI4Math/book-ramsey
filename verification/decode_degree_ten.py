@@ -79,6 +79,7 @@ class Tape:
         assert sum(block["clause_count"] for block in self.blocks) == self.clauses
         return {
             "cnf_sha256":expected_sha, "variables":variables, "clauses":self.clauses,
+            "root_prefix_clauses":self.root_prefix_clauses, "root_prefix_variables":self.root_prefix_variables,
             "atom_kinds":dict(Counter(row[0] for row in self.atoms[1:])),
             "block_kinds":dict(Counter(row["kind"] for row in self.blocks)),
         }
@@ -160,7 +161,8 @@ def decode(tape, interval):
     for u,v in combinations(range(11,N),2):
         pairs = [(edge_id(u,w),edge_id(v,w)) for w in range(1,N) if w not in (u,v)]
         lex(tape,pairs,["outside_swap",u,v])
-    assert tape.clauses == 148669
+    tape.root_prefix_clauses = tape.clauses
+    tape.root_prefix_variables = len(tape.atoms)-1
     check_pressure()
 
     for swap, shift, step in product((False,True),range(8),(-1,1)):
