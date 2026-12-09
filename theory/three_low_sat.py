@@ -328,19 +328,9 @@ def case_folder(folder, index, subcase=None):
     return folder / name
 
 
-def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subcase, split):
-    folder.mkdir()
-    forbid_k4 = case["low_graph"] == "P3"
-    path_symmetry = split["short_arms"] == [3, 3]
-    formula, edges = case_instance(case, forbid_k4=forbid_k4, split=split, path_symmetry=path_symmetry)
+def run_binary_lrat(folder, solver, conflict_limit, proof_limit, seconds):
     cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
     model, log = folder / "model.out", folder / "solver.log"
-    formula.write(cnf)
-    record = dict(case=case["index"], subcase=subcase, low_graph=case["low_graph"],
-                  attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
-                  variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf),
-                  binary_lrat=True, path_symmetry=path_symmetry)
-    del formula
     args = [str(solver), "--plain", "--lrat", "--binary", "--no-colors", f"--seed={SEED}",
             "-c", str(conflict_limit), "-w", str(model), str(cnf), str(proof)]
     start = monotonic()
@@ -365,17 +355,35 @@ def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subc
             if child.poll() is None:
                 child.kill()
                 child.wait()
-    record.update(status="UNKNOWN", stop_reason=reason, exit_code=child.returncode,
+    record = dict(status="UNKNOWN", stop_reason=reason, exit_code=child.returncode,
                   elapsed_seconds=round(monotonic() - start, 3), command=args,
                   proof_bytes=proof.stat().st_size if proof.exists() else 0)
     if child.returncode == 20:
         record.update(status="UNSAT", lrat=replay(cnf, proof, binary=True), proof_sha256=digest(proof))
     elif child.returncode == 10:
-        graph, result = decode_model(case, edges, model)
-        (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
-        record.update(status="SAT", verification=result)
+        record["status"] = "SAT"
     elif reason == "solver" and child.returncode != 0:
         raise RuntimeError(f"Unexpected solver exit {child.returncode}; inspect {log}")
+    return record
+
+
+def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subcase, split):
+    folder.mkdir()
+    forbid_k4 = case["low_graph"] == "P3"
+    path_symmetry = split["short_arms"] == [3, 3]
+    formula, edges = case_instance(case, forbid_k4=forbid_k4, split=split, path_symmetry=path_symmetry)
+    cnf = folder / "formula.cnf"
+    formula.write(cnf)
+    record = dict(case=case["index"], subcase=subcase, low_graph=case["low_graph"],
+                  attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
+                  variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf),
+                  binary_lrat=True, path_symmetry=path_symmetry)
+    del formula
+    record.update(run_binary_lrat(folder, solver, conflict_limit, proof_limit, seconds))
+    if record["status"] == "SAT":
+        graph, result = decode_model(case, edges, folder / "model.out")
+        (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
+        record["verification"] = result
     (folder / "result.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     return record
 
