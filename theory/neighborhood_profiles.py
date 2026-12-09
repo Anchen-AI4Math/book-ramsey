@@ -1,11 +1,11 @@
-"""Prune 25-vertex colorings rooted at a vertex of maximum red degree D.
+"""Prune 25-vertex colorings rooted at a vertex of specified red degree.
 
 Each red neighbor of the root has at most two red neighbors inside S. Hence
 the red graph on S is a disjoint union of paths (including singletons) and
 cycles of length >=3, uniquely determined by the component multiset.
 
 For each outside vertex, an attachment mask records its red adjacencies to S.
-Every feasible extension uses 24-D masks, with repetitions allowed. Each
+Every feasible extension uses 24 minus the root degree masks, with repetitions allowed. Each
 row in the LP bounds total charges incurred by those masks at a vertex/edge
 in S. Rows with equal local descriptors are summed. Positive integer weights
 separating every individual mask exclude every multiset of that size.
@@ -43,7 +43,7 @@ def adjacency(profile):
     return neighbors
 
 
-def check(profile, masks, red, bit_counts):
+def check(profile, masks, red, bit_counts, js, minimum, maximum):
     import numpy as np
     from scipy.optimize import linprog
 
@@ -63,7 +63,7 @@ def check(profile, masks, red, bit_counts):
     blue_size=d-red_size
     # On the blue root--outside spine, at most nine of the other t-1
     # outside vertices can be blue neighbors of the outside endpoint.
-    valid = red_size <= d-(t-10)
+    valid = np.ones(len(masks),dtype=bool)
     groups = {}
 
     def add(key,cap,charge):
@@ -82,10 +82,20 @@ def check(profile, masks, red, bit_counts):
     internal_charge=np.zeros(len(masks),dtype=np.int32)
     for u in range(d):
         # Root and its internal red neighbors already use these degree slots.
-        add(f'd-{component[u]}',d-1-degree[u],red[u])
+        add(f'd-{component[u]}',maximum-1-degree[u],red[u])
+        add(f'min-{component[u]}',1+degree[u]-minimum,-red[u].astype(int))
         # Blue spine from the outside vertex to u must already pass inside S.
         potential = full ^ ((1<<u) | nbr[u])
         valid &= red[u] | (bit_counts[(~masks)&potential] <= 9)
+        inside = np.where(red[u],bit_counts[masks&nbr[u]],bit_counts[(~masks)&potential])
+        # For the crossing spines incident on u, count pages first in S
+        # and then in T. Write y for its blue degree into T. Twice the
+        # monochromatic edge count within its two T-color classes is
+        # sum_z (1-2*blue(u,z))*j_z + 2*C(y,2).
+        bu=(~red[u]).astype(int)
+        for a in range(max(0,t-maximum+1+degree[u]-1),min(t,t-minimum+1+degree[u])+1):
+            add(f'X-{component[u]}@{a}',2*t+2*comb(a+1,2),
+                inside+(1-2*bu)*js+(2*a-7)*bu)
     for u,v in combinations(range(d),2):
         edge = (nbr[u]>>v)&1
         if edge:
@@ -110,13 +120,17 @@ def check(profile, masks, red, bit_counts):
     # incidences for spines in T and pages in S equal
     # sum_z (d/2-b)*j + sum_{s in S} binom(blue_degree_into_T(s),2).
     # For the latter term apply binom(y,2) >= a*y-binom(a+1,2).
-    max_j_term=np.zeros(len(masks),dtype=np.int32)
-    min_j_term=np.zeros(len(masks),dtype=np.int32)
-    for r in range(d-(t-10)+1):
-        b=d-r
-        js=range(t-10,d-r+1)
-        max_j_term[red_size==r]=max(j*(3*(t-1-j)+2*b-6-d) for j in js)
-        min_j_term[red_size==r]=min(j*(d-2*b) for j in js)
+    max_j_term=js*(3*(t-1-js)+2*blue_size-6-d)
+    min_j_term=js*(d-2*blue_size)
+    # For each integer a, f(x)>=f(a)+(6a-62)(x-a) for integer x.
+    # Apply the global Goodman bound exactly on v and T, and by these
+    # supporting affine bounds on S. Each external degree is k_z+j_z.
+    def goodman(x):
+        return 3*x*x-65*x+336
+    for a in range(minimum,maximum+1):
+        slope=6*a-62
+        base=goodman(d)+sum(goodman(a)+slope*(1+l-a) for l in degree)
+        add(f'G@{a}',-base,goodman(red_size+js)+slope*red_size)
     for a in range(t):
         intercept=2*d*comb(a+1,2)
         # 3M(J) = 3*C(t,3) - 3/2 sum j(t-1-j). Blue T-spines
@@ -134,7 +148,7 @@ def check(profile, masks, red, bit_counts):
     # is then tested on ALL distinct vectors with integer arithmetic.
     selected=[0]
     rounds=0
-    while rounds<80:
+    while rounds<100:
         rounds+=1
         a=costs[selected,:]
         res=linprog([0]*len(keys)+[-1], A_ub=np.column_stack((-a,np.ones(len(a)))),
@@ -148,10 +162,11 @@ def check(profile, masks, red, bit_counts):
         if scores.min()>0:
             return dict(reason='weighted',weights={k:int(i) for k,i in zip(keys,w) if i},
                         minimum=int(scores.min()),patterns=int(sum(valid)))
-        idx=int(np.argmin(scores))
-        if idx in selected:
+        # Add several distinct offending patterns per solve.
+        candidates=[int(i) for i in np.argsort(scores)[:16] if scores[i]<=0 and i not in selected]
+        if not candidates:
             break
-        selected.append(idx)
+        selected.extend(candidates)
     return dict(reason='open',patterns=int(sum(valid)))
 
 
@@ -164,22 +179,28 @@ def main():
     from collections import Counter
     start=time.monotonic()
     remaining=examined=0
-    for d in (9,10,11):
-        masks=np.arange(1<<d)
+    cases=[(D,d) for D,minimum in ((9,7),(10,6)) for d in range(minimum,D+1)]
+    for maximum,d in cases:
+        minimum=16-maximum
+        t=24-d
+        columns=[(mask,j) for mask in range(1<<d) for j in range(t-10,t)
+                 if minimum<=j+mask.bit_count()<=maximum]
+        masks=np.array([mask for mask,j in columns])
+        js=np.array([j for mask,j in columns])
         red=[((masks>>u)&1).astype(bool) for u in range(d)]
-        counts=np.array([int(x).bit_count() for x in masks])
+        counts=np.array([x.bit_count() for x in range(1<<d)])
         todo=list(profiles(d))
         output={}
         for profile in todo:
             if time.monotonic()-start>240:
                 break
             key=' '.join(f'{t}{s}' for s,t in profile)
-            output[key]=check(profile,masks,red,counts)
+            output[key]=check(profile,masks,red,counts,js,minimum,maximum)
         summary=Counter(r['reason'] for r in output.values())
-        print(json.dumps(dict(n=25,degree=d,profile_total=len(todo),examined=len(output),
+        print(json.dumps(dict(n=25,maximum=maximum,degree=d,profile_total=len(todo),examined=len(output),
                               counts=summary)),flush=True)
-        Path(f'degree{d}-profiles.json').write_text(json.dumps(output),encoding='utf-8')
+        Path(f'root-{d}-max-{maximum}.json').write_text(json.dumps(output),encoding='utf-8')
         remaining+=len(todo)-len(output)+summary['open']
         examined+=len(output)
-    print('::orx:: '+json.dumps(dict(phase='profiles',step=3,of=3,
+    print('::orx:: '+json.dumps(dict(phase='profiles',step=len(cases),of=len(cases),
           m={'profiles_examined':examined,'profiles_left':remaining})),flush=True)
