@@ -1,4 +1,4 @@
-"""Histogram-independent SAT for five open degree-ten root neighborhoods."""
+"""Retry the three unresolved histogram-independent degree-ten neighborhoods."""
 
 from collections import Counter
 from itertools import combinations
@@ -14,15 +14,16 @@ from exact.general import complete_fixed_edges, edge_id, instance, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
-from theory.three_low_sat import (CONFLICTS, SEED, controls, digest,
+from theory.three_low_sat import (SEED, controls, digest,
                                   interval, proof_control, run_binary_lrat, solver_path)
 from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
 # Profiles 5, 6 and 8 already have separate root-wide counting certificates.
-OPEN_INDICES = (1, 2, 3, 4, 7)
-SECONDS = 25
+OPEN_INDICES = (1, 2, 4)
+SECONDS = 60
+CONFLICTS = 300_000
 PROOF_LIMIT = 64 << 20
 
 
