@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <stdexcept>
@@ -182,14 +183,35 @@ bool disjoint_lines(int a, int b) {
     return pair_masks[a - 12] & pair_masks[b - 12];
 }
 
-Graph start(Random& random, const std::string& kind) {
-    Graph graph(26, 2, 9);
+Graph start(Random& random, int order, const std::string& kind, const std::string& seed_path = "") {
+    Graph graph(order, 2, 9);
+    if (kind == "published") {
+        std::ifstream input(seed_path);
+        if (!input) throw std::runtime_error("Cannot read the published seed");
+        int u, v;
+        while (input >> u >> v) {
+            if (u < 0 || v <= u || v >= 24 || graph.is_red(u, v) ||
+                !graph.allowed(graph.ids[u][v])) {
+                throw std::runtime_error("Invalid published seed edge");
+            }
+            graph.toggle(u, v);
+        }
+        if (!input.eof()) throw std::runtime_error("Cannot parse the published seed");
+        // Extend once at random. Every edge, including old ones, can then flip.
+        std::vector<int> vertices;
+        for (int vertex = 0; vertex < 24; ++vertex) vertices.push_back(vertex);
+        for (int i = 0; i < 11; ++i) {
+            std::swap(vertices[i], vertices[i + pick(random, 24 - i)]);
+            const int vertex = vertices[i];
+            if (graph.allowed(graph.ids[vertex][24])) graph.toggle(vertex, 24);
+        }
+    }
     for (const auto& edge : graph.edges) {
         const int u = edge.first;
         const int v = edge.second;
         bool red = false;
         if (kind == "random") red = pick(random, 100) < 46;
-        if (kind == "bipartite") red = (u < 13) != (v < 13);
+        if (kind == "bipartite") red = (u < order / 2) != (v < order / 2);
         if (kind == "schlafli") red = disjoint_lines(u, v);
         if (red && graph.allowed(graph.ids[u][v])) graph.toggle(u, v);
     }
@@ -232,15 +254,16 @@ bool memory_pressure() {
 #endif
 }
 
-void search(int seed, int steps, int max_seconds, const std::string& mode,
-            const std::string& kind) {
-    if (seed < 0 || steps < 1 || max_seconds < 1 ||
+void search(int order, int seed, int steps, int max_seconds, const std::string& mode,
+            const std::string& kind, const std::string& seed_path) {
+    if ((order != 25 && order != 26) || seed < 0 || steps < 1 || max_seconds < 1 ||
         (mode != "tabu" && mode != "anneal") ||
-        (kind != "random" && kind != "bipartite" && kind != "schlafli")) {
+        (kind != "random" && kind != "bipartite" && kind != "schlafli" &&
+         (kind != "published" || order != 25 || seed_path.empty()))) {
         throw std::runtime_error("Invalid search parameters");
     }
     Random random(seed);
-    auto graph = start(random, kind);
+    auto graph = start(random, order, kind, seed_path);
     std::array<int, max_edges> taboo_until{};
     Score best = graph.score;
     record(graph, 0);
@@ -334,7 +357,7 @@ void self_test() {
     }
     Random random(17);
     for (const auto* kind : {"random", "bipartite", "schlafli"}) {
-        auto graph = start(random, kind);
+        auto graph = start(random, 26, kind);
         for (int step = 0; step < 1024; ++step) {
             const int edge = pick(random, static_cast<int>(graph.edges.size()));
             graph.apply(edge, graph.preview(edge));
@@ -348,10 +371,12 @@ int main(int argc, char** argv) {
     try {
         if (argc == 2 && std::string(argv[1]) == "check") {
             self_test();
-        } else if (argc == 6) {
-            search(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]), argv[4], argv[5]);
+        } else if (argc == 7 || argc == 8) {
+            search(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]),
+                   argv[5], argv[6], argc == 8 ? argv[7] : "");
         } else {
-            throw std::runtime_error("Usage: heuristic check | SEED STEPS MAX_SECONDS MODE START");
+            throw std::runtime_error(
+                "Usage: heuristic check | ORDER SEED STEPS MAX_SECONDS MODE START [SEED_PATH]");
         }
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

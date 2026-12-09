@@ -16,7 +16,8 @@ MIB = 1024**2
 RESERVE = 2 * 1024 * MIB
 MEMORY_LIMIT = 512 * MIB
 MODES = ("tabu", "anneal")
-STARTS = ("random", "schlafli", "bipartite")
+STARTS = ("published", "random", "schlafli", "bipartite")
+ORDER = 25
 CASES = tuple(
     (202612090 + repeat * 10 + i * 2 + j, mode, start)
     for repeat in range(2)
@@ -176,7 +177,7 @@ def save_best(output, graph, score, start):
     return summary
 
 
-def run_search(exe, output, available, cases, smoke):
+def run_search(exe, output, available, cases, smoke, seed_path):
     output.mkdir(exist_ok=True)
     best = None
     with (output / "trace.jsonl").open("w", encoding="utf-8") as trace:
@@ -188,7 +189,9 @@ def run_search(exe, output, available, cases, smoke):
             steps = 3000 if smoke else (4_000_000 if mode == "tabu" else 12_000_000)
             max_seconds = 24
             config = {"seed": seed, "mode": mode, "start": start}
-            args = [str(exe), str(seed), str(steps), str(max_seconds), mode, start]
+            args = [str(exe), str(ORDER), str(seed), str(steps), str(max_seconds), mode, start]
+            if start == "published":
+                args.append(str(seed_path))
             with subprocess.Popen(args, text=True, stdout=subprocess.PIPE) as child:
                 last = None
                 for line in child.stdout:
@@ -224,9 +227,16 @@ def run(smoke=False):
         subprocess.run([compiler, "-std=c++14", "-O3", "-Wall", "-Wextra",
                         "src/heuristic.cpp", "-o", str(exe)], check=True, timeout=30)
         subprocess.run([str(exe), "check"], check=True, timeout=15)
+        seed = json.loads(Path("certificates/seed24.json").read_text(encoding="utf-8"))
+        # Lidický et al., arXiv:2407.07285v2, Appendix A, decoded in commit 8d9cd7d.
+        if seed["n"] != 24 or evaluate(seed, 2, 10)["violated_spines"] != 0:
+            raise RuntimeError("Published seed did not pass verification")
+        seed_path = scratch / "seed24.edges"
+        seed_path.write_text("".join(f"{min(u, v)} {max(u, v)}\n" for u, v in seed["red_edges"]),
+                             encoding="ascii")
         report("build", 1, 1)
         output = scratch / "smoke" if smoke else Path("heuristic-output")
-        run_search(exe, output, available, cases, smoke)
+        run_search(exe, output, available, cases, smoke, seed_path)
         report("recheck", 0, 1)
         graph = json.loads((output / "best.json").read_text(encoding="utf-8"))
         result = evaluate(graph)
