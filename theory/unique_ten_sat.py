@@ -166,6 +166,7 @@ if __name__ == "__main__":
     parser.add_argument("--audit", type=Path)
     arguments = parser.parse_args()
     if arguments.audit is None:
-        run()
+        from verification.audit_flexible_ten import audit as independent_audit
+        independent_audit()
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))
