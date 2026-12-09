@@ -13,6 +13,7 @@ from baseline import baseline
 from exact.local_driver import check_pressure, restrict
 from verification.kernel_certificate_bridge import SOURCE_RANGES, SOURCE_RANGES_SHA, VERSION, read_axioms
 from verification.lean_lrat_ranges import RAMSEY_FILES, execute, sha
+from verification.numbered_counter_rows import numbered_archive, numbered_leaf
 
 
 DECODE_RUN = "8e465f8e-c962-4f28-b341-57077eada440"
@@ -126,7 +127,7 @@ def compact_hash(data):
     return sha256(json.dumps(data,separators=(",",":")).encode("ascii")).hexdigest()
 
 
-def prepare(data, out):
+def prepare(data, out, *, by_position=False):
     decode_dir = data/"degree-ten-semantic-decoder"/DECODE_RUN
     desc = json.loads((decode_dir/"report.json").read_bytes())["cases"]
     check(sha(SOURCE_RANGES) == SOURCE_RANGES_SHA, "Changed independently replayed CNF inventory")
@@ -179,8 +180,13 @@ def prepare(data, out):
         for kind, block, pos, threshold in atoms[CUTOFF+1:]:
             check(kind=="count" and block in (common_blocks,common_blocks+1), "Unexpected fresh atom")
             keys.append(f".{'upper' if block==common_blocks else 'lower'} {pos} {threshold}")
-        names.append(lean_leaf(out,i,keys,[row[:-1] for row in signed]))
+        body = [row[:-1] for row in signed]
+        if by_position:
+            names.append(numbered_leaf(out,i,keys,body,(lo,hi)))
+        else:
+            names.append(lean_leaf(out,i,keys,body))
         reports.append({"range":[lo,hi], "new_variables":len(keys), "suffix_clauses":len(signed),
+                        "counter_rows":24*sum(b["cap"] < 24 for b in blocks[-2:]),
                         "suffix_sha256":sha256(tail).hexdigest(), "cnf_sha256":rec["cnf_sha256"],
                         "shared_atom_sha":atom_sha, "shared_block_sha":block_sha})
         del model, atoms, blocks
@@ -190,16 +196,17 @@ def prepare(data, out):
             "leaves":reports,"suffix_clause_occurrences":sum(r["suffix_clauses"] for r in reports),
             "suffix_variables":sum(r["new_variables"] for r in reports)}
     (out/"factor.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
-    return names, aggregate(out,names), report
+    final = numbered_archive(out,names) if by_position else aggregate(out,names)
+    return names, final, report
 
 
 def run():
-    limits = restrict(memory_mib=1200, minimum_mib=820, concurrent_jobs=1)
-    out=RAMSEY_FILES/"degree-ten-kernel-suffixes"/os.environ["ORX_RUN_ID"]
+    limits = restrict(memory_mib=1200, minimum_mib=640, concurrent_jobs=2)
+    out=RAMSEY_FILES/"degree-ten-position-rows"/os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True)
     print("local caps",json.dumps(limits),flush=True)
     print("1024 five-vertex colourings and K11,11",baseline(),flush=True)
-    names, final, report = prepare(RAMSEY_FILES,out)
+    names, final, report = prepare(RAMSEY_FILES,out,by_position=True)
     print("Independent prefix count",json.dumps(report["early_boundaries"]),flush=True)
     print("Common/suffix clauses",COMMON,report["suffix_clause_occurrences"],"prefix SHA-256",
           report["raw_prefix_sha256"],flush=True)
@@ -210,11 +217,12 @@ def run():
     env["PATH"]=str(lean.parent)+os.pathsep+env.get("PATH","")
     rc,version,_,_=execute([lean,"--version"],env)
     check(rc==0 and f"version {VERSION}," in version,"Wrong platform toolchain")
-    core="DegreeTenSharedPrefix"
-    for name in [*DEPS,core]:
+    cores = ["DegreeTenSharedPrefix","DegreeTenCounterRows"]
+    for name in [*DEPS,*cores]:
         shutil.copyfile(Path(__file__).with_name("lean")/(name+".lean"),out/(name+".lean"))
     records, completed, replay, failures = [], [], [], {}
-    expected={core:"common_unsat_of_six", final:"archived_common_unsat", **dict.fromkeys(names,"decoded")}
+    expected={cores[0]:{"common_unsat_of_six"}, cores[1]:{"checked_suffix"}, final:{"archived_common_unsat"}}
+    expected.update(dict.fromkeys(names,{"decoded","rejects_flipped_sign","rejects_swapped_rows"}))
 
     def compile_module(name):
         src,olean=out/(name+".lean"),out/(name+".olean")
@@ -223,7 +231,7 @@ def run():
         check(rc==0 and olean.exists() and "sorryAx" not in log and "declaration uses 'sorry'" not in log,
               f"Failed to elaborate {name}: {log}")
         records.append({"module":name,"source_sha256":sha(src),"olean_sha256":sha(olean),
-                        "axioms":read_axioms(log,{expected[name]}) if name in expected else {},
+                        "axioms":read_axioms(log,expected[name]) if name in expected else {},
                         "seconds":seconds,"minimum_available_mib":free})
 
     checker=lean.with_name("leanchecker"+lean.suffix)
@@ -231,7 +239,7 @@ def run():
     def replay_module(name):
         rc,log,_,_=execute([checker,"--verbose",name],env,timeout=120)
         (out/(name+"-kernel.log")).write_text(log+"\n",encoding="utf8")
-        check(rc==0 and f"replaying {name}" in log, "Kernel replay failed for "+name)
+        check(rc==0 and f"replaying {name}" in log.splitlines(), "Kernel replay failed for "+name)
         replay.append(name)
 
     def checkpoint():
@@ -241,19 +249,20 @@ def run():
             encoding="utf8")
         newest.replace(out/"progress.json")
 
-    for name in [*DEPS,core]:
+    for name in [*DEPS,*cores]:
         compile_module(name)
-    replay_module(core)
+    for name in cores:
+        replay_module(name)
     checkpoint()
     print('::orx:: {"phase":"suffix","step":0,"of":6,"m":{"kernel_suffixes":0}}',flush=True)
-    for i in sorted(range(6), key=lambda j: report["leaves"][j]["suffix_clauses"]):
+    for i in (1, 3, 2, 4, 0, 5):
         name = names[i]
-        support = [name+"Data", *(p.stem for p in sorted(out.glob(name+"Part*.lean")))]
+        support = [p.stem for p in sorted(out.glob(name+"Part*.lean"))]
         try:
             for module in [*support,name]:
                 compile_module(module)
-            for module in [*support,name]:
                 replay_module(module)
+                checkpoint()
         except ValueError as error:
             failures[name] = str(error)
             checkpoint()
@@ -261,9 +270,13 @@ def run():
             continue
         completed.append(i)
         checkpoint()
-        print("Concrete interval suffix",INTERVALS[i],report["leaves"][i]["suffix_clauses"],flush=True)
+        print("Concrete interval suffix",INTERVALS[i],report["leaves"][i]["counter_rows"],"rows",
+              report["leaves"][i]["suffix_clauses"],"clauses, 2 rejected corruptions",flush=True)
+        rows = sum(report["leaves"][j]["counter_rows"] for j in completed)
+        clauses = sum(report["leaves"][j]["suffix_clauses"] for j in completed)
         print("::orx:: "+json.dumps({"phase":"suffix","step":len(completed),"of":6,
-                                     "m":{"kernel_suffixes":len(completed)}}),flush=True)
+                                     "m":{"kernel_suffixes":len(completed),"checked_rows":rows,
+                                          "checked_clauses":clauses,"rejected_controls":2*len(completed)}}),flush=True)
     if not failures:
         compile_module(final)
         replay_module(final)

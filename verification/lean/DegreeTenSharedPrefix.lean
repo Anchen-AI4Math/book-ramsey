@@ -75,22 +75,23 @@ theorem mapped_append_slice (d : Array Key) (head tail : List (CNF.Clause Nat))
   rw [List.map_append, first, rest, ← List.drop_drop]
   exact List.take_append_drop _ _
 
-theorem extend_model {common : CNF Nat} (base : Nat → Bool) (i : Fin 6)
-    (d : Array Key) (cs : List (CNF.Clause Nat))
+theorem extend_model_with {common : CNF Nat} (base : Nat → Bool) (i : Fin 6)
+    (rename : Nat → Key) (fixes : ∀ v, v < cutoff → rename v = .old v)
+    (cs : List (CNF.Clause Nat))
     (old : ∀ v, common.VarMem v → v < cutoff) (hs : common.Sat base)
     (inside : InDegreeTenInterval i (1 + trueCount base flags))
-    (decoded : mapped d cs = template i) :
+    (decoded : cs.map (CNF.Clause.relabel rename) = template i) :
     ∃ a, (common ++ (⟨cs.toArray⟩ : CNF Nat)).Sat a := by
-  let a := value base ∘ decode d
+  let a := value base ∘ rename
   have commonSat : common.Sat a := by
     change common.eval a = true
     rw [CNF.eval_congr a base common (fun v hv => by
-      simp [a, decode, old v hv, value])]
+      simp [a, fixes v (old v hv), value])]
     exact hs
   have suffixSat : (⟨cs.toArray⟩ : CNF Nat).Sat a := by
     apply (cnfList_sat_iff _ _).2
     intro c hc
-    have hmem : CNF.Clause.relabel (decode d) c ∈ template i := by
+    have hmem : CNF.Clause.relabel rename c ∈ template i := by
       rw [← decoded]
       exact List.mem_map.mpr ⟨c, hc, rfl⟩
     have h := (cnfList_sat_iff _ _).1 (template_model base i inside) _ hmem
@@ -101,29 +102,48 @@ theorem extend_model {common : CNF Nat} (base : Nat → Bool) (i : Fin 6)
       show (⟨cs.toArray⟩ : CNF Nat).eval a = true from suffixSat]
   rfl
 
+theorem extend_model {common : CNF Nat} (base : Nat → Bool) (i : Fin 6)
+    (d : Array Key) (cs : List (CNF.Clause Nat))
+    (old : ∀ v, common.VarMem v → v < cutoff) (hs : common.Sat base)
+    (inside : InDegreeTenInterval i (1 + trueCount base flags))
+    (decoded : mapped d cs = template i) :
+    ∃ a, (common ++ (⟨cs.toArray⟩ : CNF Nat)).Sat a :=
+  extend_model_with base i (decode d) (fun v hv => by simp [decode, hv]) cs old hs inside decoded
+
 /-- Six proofs for the numbered CNFs refute the common formula. Choosing a leaf uses
     only the 24 Boolean degree flags, so this inference needs no graph hypotheses. -/
-theorem common_unsat_of_six (common : CNF Nat) (keys : Fin 6 → Array Key)
+theorem common_unsat_of_renamings (common : CNF Nat) (rename : Fin 6 → Nat → Key)
+    (fixes : ∀ i v, v < cutoff → rename i v = .old v)
     (suffix : Fin 6 → List (CNF.Clause Nat))
     (old : ∀ v, common.VarMem v → v < cutoff)
-    (decoded : ∀ i, mapped (keys i) (suffix i) = template i)
+    (decoded : ∀ i, (suffix i).map (CNF.Clause.relabel (rename i)) = template i)
     (refuted : ∀ i, (common ++ (⟨(suffix i).toArray⟩ : CNF Nat)).Unsat) :
     common.Unsat := by
   intro base
   cases hs : common.eval base with
   | false => rfl
   | true =>
+    apply False.elim
+    apply (excludes_cover_of_unsat (P := common.Sat base)
+      (fun i => common ++ (⟨(suffix i).toArray⟩ : CNF Nat)) ?_ refuted) hs
+    intro sat
     have length : trueCount base flags ≤ 24 := by
       have h := List.countP_le_length (p := literalTrue base) (l := flags)
       simpa [trueCount, flags] using h
     let i := degreeTenLeaf (1 + trueCount base flags)
     have inside : InDegreeTenInterval i (1 + trueCount base flags) :=
       (degreeTen_partition (by omega) (by omega) i).mpr rfl
-    obtain ⟨a, ha⟩ := extend_model base i (keys i) (suffix i) old hs inside (decoded i)
-    have hf := refuted i a
-    change (common ++ (⟨(suffix i).toArray⟩ : CNF Nat)).eval a = true at ha
-    rw [hf] at ha
-    contradiction
+    obtain ⟨a, ha⟩ := extend_model_with base i (rename i) (fixes i) (suffix i) old sat inside (decoded i)
+    exact ⟨i, a, ha⟩
+
+theorem common_unsat_of_six (common : CNF Nat) (keys : Fin 6 → Array Key)
+    (suffix : Fin 6 → List (CNF.Clause Nat))
+    (old : ∀ v, common.VarMem v → v < cutoff)
+    (decoded : ∀ i, mapped (keys i) (suffix i) = template i)
+    (refuted : ∀ i, (common ++ (⟨(suffix i).toArray⟩ : CNF Nat)).Unsat) :
+    common.Unsat :=
+  common_unsat_of_renamings common (fun i => decode (keys i))
+    (fun _ v hv => by simp [decode, hv]) suffix old decoded refuted
 
 #print axioms common_unsat_of_six
 
