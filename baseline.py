@@ -39,5 +39,10 @@ if __name__ == "__main__":
     result = baseline()
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))
     print('::orx:: {"phase":"verify","step":1,"of":1,"m":{"witness_order":22,"violated_spines":0}}')
-    from theory.neighborhood_profiles import main
-    main()
+    from pathlib import Path
+    from theory.local_limits import limit_process
+    from theory.replay_profiles import main
+    limit_process(cpu_index=-2)
+    checked,unresolved=main(Path(__file__).parent/'theory'/'profile-certificates')
+    print('::orx:: '+json.dumps(dict(phase='profiles',step=3,of=3,
+                                     m={'profiles_examined':checked,'profiles_left':unresolved})))
