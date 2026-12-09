@@ -43,3 +43,5 @@ if __name__ == "__main__":
     subprocess.run(["py", "-3.12", "experiments/reproduce.py"], check=True)
     from experiments.extend import run
     run()
+    from experiments.obstruction import run
+    run()
