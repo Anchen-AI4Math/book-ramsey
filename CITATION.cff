@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Please cite the archived preprint below when referring to the exact Ramsey result."
+title: "Book Ramsey numbers: certificate and reproduction repository"
+authors:
+  - family-names: Xu
+    given-names: Yuxuan
+    affiliation: Wuhan University
+repository-code: https://github.com/Anchen-AI4Math/book-ramsey
+preferred-citation:
+  type: unpublished
+  title: "The exact book Ramsey number R(B3, B10) = 25"
+  authors:
+    - family-names: Xu
+      given-names: Yuxuan
+      affiliation: Wuhan University
+  doi: 10.5281/zenodo.25012802
+  url: https://doi.org/10.5281/zenodo.25012802
+  year: 2026
+  month: 12
+  version: v1

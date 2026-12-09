@@ -1,29 +1,25 @@
 # Book Ramsey numbers · 书图 Ramsey 数
 
-## V1 computational proof
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25012802.svg)](https://doi.org/10.5281/zenodo.25012802)
 
-The author-review manuscript derives **R(B₃,B₁₀) = 25** from the previously known order-24 witness and an exhaustive exclusion at order 25. It is independent of the ongoing Lean formalization. [Manuscript](publication/v1/paper.pdf) · [Audit](publication/v1/audit-report.md) · [Replay instructions](publication/v1/reproducibility.md) · [Results](publication/v1/computational-results.csv)
+论文 v1 给出 **R(B₃,B₁₀) = 25** 的计算机辅助证明：下界来自已发表的 24 点构造，上界通过分类与可重放证书排除所有 25 点合法染色。Lean 已检查下界构造和通用书图判据；**25 点上界尚未完成端到端 Lean 形式化**。
 
-Run `python publication/v1/check_witness.py` for the lower bound. The order-25 proof uses the separate archive `order25-evidence.zip` and the V1 formula-rebuild supplement. Both are included in the offline reviewer kit. The following original checkpoint describes the independent order-26 result.
+Preprint v1 gives a computer-assisted proof of the exact value. It pairs the previously published order-24 construction with an exhaustive exclusion at order 25. The Lean work is separate and does not yet certify the full order-25 upper bound.
 
-We study red/blue edge colourings that avoid a red book with 3 pages and a blue book with 10 pages. An independently checked integer certificate excludes **every colouring on 26 vertices**. Together with the published 24-vertex witness this gives **25 ≤ R(B₃,B₁₀) ≤ 26**. The global upper bound is computer-assisted. The Lean kernel has separately checked the lower-bound witness and the general book criterion.
+- **论文与引用：** [Zenodo v1 DOI](https://doi.org/10.5281/zenodo.25012802) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.book-ramsey-number-three-ten) · [PDF](publication/v1/paper.pdf) · [CITATION.cff](CITATION.cff)
+- **25 点证书：** [v1-proof-data](https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data) · [离线复现步骤](publication/v1/reproducibility.md) · [分类结果表](publication/v1/computational-results.csv)
+- **证明范围与核查：** [当前状态](STATUS.md) · [v1 审计报告](publication/v1/audit-report.md) · [AI 使用披露](publication/v1/ai-assistance.md)
 
-## Reproduce the upper bound
+## 复现 v1
 
-Use standard Python 3.10 or newer in this directory, with assertions enabled:
+- **24 点下界：** 从仓库根目录运行 `python publication/v1/check_witness.py`。
+- **25 点上界：** 下载 [证据包](https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data)，按[复现说明](publication/v1/reproducibility.md)校验 SHA-256，重建指定的 CNF 并运行 `python replay.py all`。复核使用现成证书，不重新求解 SAT。
+- **Lean 核查：** 进入 `lean` 运行 `lake build`。见[公理审计](verification/lean-audit.md)，其范围不是 v1 的全部上界证明。
 
-```sh
-python verification/check_dual.py certificates/order26.json
-```
+## 独立的 26 点上界（历史检查点）
 
-Expected output: 104 rows, 32,768 labelled graphs, 156 classes, least integer column sum 1,039,925,848. The proof that the inequalities apply to all colourings is in [results/proof.md](results/proof.md). The English proof is in [paper/book-ramsey.tex](paper/book-ramsey.tex). The independent checker does not import the coefficient generator or require an LP solver.
+运行 `python verification/check_dual.py certificates/order26.json`（Python 3.10+，启用断言）。预期为 104 行、32,768 个带标号图、156 类、最小整数列和 1,039,925,848。[数学推导](results/proof.md) · [英文稿](paper/book-ramsey.tex)。这不是 25 点证书的运行命令。
 
-## 验证与复现
+## 研究记录
 
-- 通用构造：`python verifier.py certificates/seed24.json --red 3 --blue 10`。输入含整数 n 及无重复的红边列表；合法图退出 0，违规图退出 1。
-- Python/C++ 逐脊对照：在有 NetworkX、NumPy 和 g++ 的 Python 环境运行 `python experiments/reproduce.py`。C++ 程序支持多段 64 位邻接行。标准输入第一行 n m s t，后接 m 条无向红边。
-- 双块枚举、固定种子延拓与 25 点五块搜索分别运行 `python -c "from experiments.blocks import run; run()"`、`python -c "from experiments.extend import run; run()"` 和 `python -c "from experiments.five import run; run()"`。从仓库根目录运行。双块枚举与五块搜索可从同目录的分片或种子检查点继续。完整结果与运行提交见 [RESEARCH_LOG.md](RESEARCH_LOG.md)。
-- Lean 4.33.1 与固定 Mathlib 提交：进入 `lean` 后运行 `lake build`。公理审计见 [verification/lean-audit.md](verification/lean-audit.md)。
-- 当前证据和开放问题见 [STATUS.md](STATUS.md)。来源、引理依赖和后续路线分别见 [LITERATURE.md](LITERATURE.md)、[THEOREM_DAG.md](THEOREM_DAG.md)、[RESEARCH_PLAN.md](RESEARCH_PLAN.md)。
-
-The published endpoints were checked against [Leaps in Bounds](https://leapsinbounds.org/constants/book-ramsey-3-10/) on 2026-12-09. This is a local research project. The independently checked upper bound has not been submitted to an external record service.
+[研究日志](RESEARCH_LOG.md) · [文献](LITERATURE.md) · [定理依赖](THEOREM_DAG.md) · [研究计划](RESEARCH_PLAN.md)。这些文件保留早期搜索和旧检查点。
