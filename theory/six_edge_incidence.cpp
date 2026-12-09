@@ -25,6 +25,8 @@ struct Search {
     long long checked_partitions=0, completion_nodes=0;
     array<int,4> witness_groups{};
     array<int,16> witness_rows{};
+    vector<array<int,32>> mask_actions;
+    long long symmetry_skips=0;
     chrono::steady_clock::time_point stop;
 
     // Test a potential red-neighbor row for x using only E and its edges.
@@ -248,6 +250,15 @@ struct Search {
         }
         if(depth==5) {
             ++leaves;
+            for(const auto& action:mask_actions) {
+                bool smaller=false;
+                for(int m=0;m<32;++m) {
+                    if(counts[action[m]]==counts[m]) continue;
+                    smaller=counts[action[m]]<counts[m];
+                    break;
+                }
+                if(smaller) {++symmetry_skips;return;}
+            }
             if(!catalogue_control && private_rows(counts)) { found=true; witness=counts; }
             return;
         }
@@ -291,6 +302,24 @@ struct Search {
                 if(shared[i][j]<0) return;
             }
         }
+        if(reciprocal) {
+            // Permuting E preserves the problem precisely when both E's
+            // internal red graph and its prescribed degrees are preserved.
+            Five p={0,1,2,3,4};
+            while(next_permutation(p.begin(),p.end())) {
+                bool ok=true;
+                for(int i=0;i<5;++i) {
+                    if(degree[i]!=degree[p[i]]) ok=false;
+                    for(int j=0;j<5;++j)
+                        if((adj[i]>>j&1)!=(adj[p[i]]>>p[j]&1)) ok=false;
+                }
+                if(!ok) continue;
+                array<int,32> action{};
+                for(int m=0;m<32;++m) for(int i=0;i<5;++i)
+                    if(m>>i&1) action[m]|=1<<p[i];
+                mask_actions.push_back(action);
+            }
+        }
         // Put tight intersection bounds at the start of the recursion.
         int prior=0;
         for(int i=0;i<5;++i) {
@@ -318,6 +347,13 @@ int main(int argc,char** argv) {
         s.stop=chrono::steady_clock::now()+chrono::seconds(5);
         s.extend(0,initial);
         if(s.limited) return 3;
+        Search symmetric=s;
+        symmetric.nodes=symmetric.leaves=0;
+        array<int,32> exchange{};
+        for(int m=0;m<32;++m) exchange[m]=(m&28)|((m&1)<<1)|((m&2)>>1);
+        symmetric.mask_actions.push_back(exchange);
+        symmetric.extend(0,initial);
+        if(symmetric.limited || symmetric.leaves-symmetric.symmetry_skips!=204) return 9;
         Search row_test;
         row_test.degree.fill(10);
         Counts neighbors{}; neighbors[31]=1; neighbors[0]=15;
@@ -349,7 +385,7 @@ int main(int argc,char** argv) {
     if(s.found) for(int n:s.witness) cout<<' '<<n;
     cout<<'\n';
     if(s.reciprocal) {
-        cout<<s.checked_partitions<<' '<<s.completion_nodes<<'\n';
+        cout<<s.checked_partitions<<' '<<s.completion_nodes<<' '<<s.symmetry_skips<<'\n';
         if(s.found) {
             for(int g:s.witness_groups) cout<<g<<' ';
             for(int r:s.witness_rows) cout<<r<<' ';
