@@ -33,7 +33,8 @@ def check(lean, args, env, log):
 
 
 def run():
-    limits = restrict(memory_mib=384, minimum_mib=192)
+    limits = restrict(memory_mib=680, minimum_mib=540)
+    print("local caps", json.dumps(limits), flush=True)
     lean = default_lean()
     out = RAMSEY_FILES / "lean-cnf-bridge" / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
