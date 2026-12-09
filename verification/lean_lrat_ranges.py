@@ -56,12 +56,12 @@ def execute(command, env, timeout=60):
         return child.returncode,text.strip(),round(time.monotonic()-started,3),min_free//(1<<20)
 
 
-def make_checker(lean, tmp, out, env):
+def make_checker(lean, tmp, out, env, required_version=VERSION):
     if not lean.is_file():
-        raise FileNotFoundError(f"Local Lean {VERSION} executable missing at {lean}")
+        raise FileNotFoundError(f"Local Lean {required_version} executable missing at {lean}")
     leanc = lean.with_name("leanc" + lean.suffix)
     rc,version,_,_ = execute([lean,"--version"],env)
-    if rc or f"version {VERSION}," not in version:
+    if rc or f"version {required_version}," not in version:
         raise ValueError(f"Unexpected Lean version: {version}")
     generated = tmp/"ReplayRamseyLRAT.c"
     checker = tmp/("ReplayRamseyLRAT.exe" if os.name=="nt" else "ReplayRamseyLRAT")
