@@ -58,8 +58,8 @@ def platform_paths():
     return [base/subdir, *sorted((base/".lake/packages").glob("*/.lake/build/lib/lean"))]
 
 
-def run_proof(modules, namespace, theorems, artifact_name, label_examples=()):
-    caps = restrict(2100,1450)
+def run_proof(modules, namespace, theorems, artifact_name, label_examples=(), *, concurrent_jobs=2):
+    caps = restrict(2100,1450,concurrent_jobs=concurrent_jobs)
     print("local resources", caps, flush=True)
     env = os.environ.copy()
     env.pop("ORX_RUN_ID", None)

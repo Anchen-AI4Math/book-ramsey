@@ -12,4 +12,4 @@ def run():
     ]
     run_proof(["EightCyclePages", "EightCycleMasks"], "LeapsInBounds.Proofs.EightCycleMasks",
               ["pack_bit", "pack_lt", "mask_bit", "common_eq_window", "mask_common_cap",
-               "exterior_symm"], "eight-cycle-platform-masks", examples)
+               "exterior_symm"], "eight-cycle-platform-masks", examples, concurrent_jobs=1)
