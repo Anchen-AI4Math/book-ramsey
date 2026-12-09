@@ -16,7 +16,7 @@ from exact.general import at_most, complete_fixed_edges, edge_id, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
-from theory.path_two_cycles import representatives
+from theory.path_two_cycles import centered_path_permutations, representatives
 from theory.three_low_designs import PAIRS, attachments, low_neighbors, row_domains
 from verifier import evaluate
 
@@ -198,7 +198,7 @@ def forbid_path_cliques(formula, edges, rows, columns):
             formula.clause(*literals)
 
 
-def case_instance(case, *, forbid_k4=False, split=None):
+def case_instance(case, *, forbid_k4=False, split=None, path_symmetry=False):
     columns = case["exterior_masks"]
     rows = low_neighbors(tuple(map(tuple, case["low_red_edges"])))
     formula, edges = instance(rows, columns, [8] * 3 + [9] * 22, 2, 9,
@@ -225,6 +225,15 @@ def case_instance(case, *, forbid_k4=False, split=None):
             if types[u] == types[v]:
                 lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
                                  for w in range(3, 25) if w not in (u, v)])
+        if path_symmetry:
+            for permutation in centered_path_permutations(case, split):
+                comparison = []
+                for u, v in edges:
+                    original = ids[u, v]
+                    permuted = edge_id(ids, permutation[u], permutation[v])
+                    if (u, v) not in fixed and original != permuted:
+                        comparison.append((original, permuted))
+                lex_ge(formula, comparison)
     return formula, edges
 
 
@@ -322,14 +331,15 @@ def case_folder(folder, index, subcase=None):
 def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subcase, split):
     folder.mkdir()
     forbid_k4 = case["low_graph"] == "P3"
-    formula, edges = case_instance(case, forbid_k4=forbid_k4, split=split)
+    path_symmetry = split["short_arms"] == [3, 3]
+    formula, edges = case_instance(case, forbid_k4=forbid_k4, split=split, path_symmetry=path_symmetry)
     cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
     model, log = folder / "model.out", folder / "solver.log"
     formula.write(cnf)
     record = dict(case=case["index"], subcase=subcase, low_graph=case["low_graph"],
                   attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
                   variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf),
-                  binary_lrat=True)
+                  binary_lrat=True, path_symmetry=path_symmetry)
     del formula
     args = [str(solver), "--plain", "--lrat", "--binary", "--no-colors", f"--seed={SEED}",
             "-c", str(conflict_limit), "-w", str(model), str(cnf), str(proof)]
@@ -384,7 +394,8 @@ def audit(folder):
         source = case_folder(folder, case["index"], subcase)
         with TemporaryDirectory() as temp:
             check = Path(temp) / "formula.cnf"
-            formula, _ = case_instance(case, forbid_k4=record.get("forbid_k4", False), split=split)
+            formula, _ = case_instance(case, forbid_k4=record.get("forbid_k4", False), split=split,
+                                      path_symmetry=record.get("path_symmetry", False))
             formula.write(check)
             if digest(check) != record["cnf_sha256"] or digest(source / "formula.cnf") != digest(check):
                 raise ValueError(f'Case {case["index"]} did not reproduce')
