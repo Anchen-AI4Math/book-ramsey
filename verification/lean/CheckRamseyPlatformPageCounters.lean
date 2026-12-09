@@ -1,3 +1,5 @@
+module
+
 import RamseyPlatformPageCounters
 
 open RamseyCNF RamseyCNF.PlatformPages

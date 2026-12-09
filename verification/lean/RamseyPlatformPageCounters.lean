@@ -1,5 +1,9 @@
-import RamseyCanonicalGraphAtoms
-import LeapsInBounds.Proofs.BookRamseyCover
+module
+
+public import RamseyCanonicalGraphAtoms
+public import LeapsInBounds.Proofs.BookRamseyCover
+
+@[expose] public section
 
 namespace RamseyCNF.PlatformPages
 
