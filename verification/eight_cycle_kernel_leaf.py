@@ -51,7 +51,11 @@ def source():
         return "[" + ", ".join(literals) + "]"
 
     text = (ROOT / "verification/eight_cycle_leaf_template.txt").read_text(encoding="utf8")
-    text = text.replace("ARCHIVED_CLAUSES", ",\n".join(clause(row) for row in clauses))
+    assert first[2] == [*range(17, 84), 14] and second[2] == [*range(84, 151), 15]
+    assert len(clauses) == 150
+    middle = "[" + ",\n".join(clause(row) for row in clauses[2:13]) + "]"
+    text = text.replace("HEAD_ROW", clause(clauses[0])).replace("LAST_ROW", clause(clauses[15]))
+    text = text.replace("MIDDLE_ROWS", middle)
     for i in range(2):
         text = text.replace(f"VARIABLES_{i}", str(blocks[i]))
         text = text.replace(f"PIVOT_{i}", str(pivots[i] - 1))
@@ -76,8 +80,9 @@ def run():
         work = Path(temp)
         (work / src.name).write_bytes(src.read_bytes())
         env["LEAN_PATH"] = temp
-        check = "import ArchivedEightCycleLeaf\n" + "".join(
+        check = "import ArchivedEightCycleLeaf\nimport Std.Sat.CNF.Dimacs\n" + "".join(
             f"#print axioms ArchivedEightCycle.{name}\n" for name in ("archived_unsat", "without_choice_sat"))
+        check += '#eval IO.FS.writeBinFile "roundtrip.cnf" ArchivedEightCycle.archived.dimacs.toUTF8\n'
         (work / "Check.lean").write_bytes(check.encode())
         for step, args in enumerate([["-o", "ArchivedEightCycleLeaf.olean", src.name], ["Check.lean"]], 1):
             check_pressure()
@@ -92,7 +97,12 @@ def run():
             if step == 2 and not all(name in log for name in ("archived_unsat", "without_choice_sat")):
                 raise ValueError("Missing import results")
             print("::orx:: " + json.dumps(dict(phase="kernel", step=step, of=2)), flush=True)
+        input_rows = (LEAF / "formula.cnf").read_text(encoding="ascii").splitlines()
+        output_rows = (work / "roundtrip.cnf").read_text(encoding="ascii").splitlines()
+        if input_rows[1:] != output_rows[1:]:
+            raise ValueError("The Lean formula differs from the archived clause or literal order")
     record = dict(inputs=HASHES, source_sha256=hashlib.sha256(src.read_bytes()).hexdigest(),
-                  platform="4.33.1", resources=caps, independently_imported=2, **summary)
+                  platform="4.33.1", resources=caps, independently_imported=2,
+                  archived_header=input_rows[0], emitted_header=output_rows[0], **summary)
     (out / "result.json").write_text(json.dumps(record, indent=2), encoding="utf8")
     print(json.dumps(record), flush=True)

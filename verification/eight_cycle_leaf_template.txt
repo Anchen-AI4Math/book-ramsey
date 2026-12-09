@@ -1,59 +1,59 @@
 module
 
 public import Std.Sat.CNF.Basic
-
 @[expose] public section
+
 open Std.Sat
 namespace ArchivedEightCycle
 
-set_option maxRecDepth 20000
-set_option maxHeartbeats 4000000
+def positive (ys : List Nat) : CNF.Clause Nat := ys.map (fun y => (y, true))
+def exclusions (p : Nat) (ys : List Nat) : List (CNF.Clause Nat) :=
+  ys.map (fun y => [(y, false), (p, false)])
 
-/-- A positive choice clause and all its pairwise exclusions force the pivot false. -/
-theorem blocked (f : CNF Nat) (a : Nat → Bool) (p : Nat) (ys : List Nat)
-    (sat : f.eval a = true)
-    (wide : f.clauses.contains (ys.map (fun y => (y, true))) = true)
-    (pairs : ys.all (fun y => f.clauses.contains [(y, false), (p, false)]) = true) :
-    a p = false := by
-  have atClause : ∀ c ∈ f.clauses, CNF.Clause.eval a c = true :=
-    Array.all_eq_true_iff_forall_mem.mp sat
-  have hw := atClause _ (Array.contains_iff_mem.mp wide)
+theorem blocked (a : Nat → Bool) (p : Nat) (ys : List Nat)
+    (hw : (positive ys).eval a = true)
+    (he : ∀ c ∈ exclusions p ys, CNF.Clause.eval a c = true) : a p = false := by
   obtain ⟨lit, hl, value⟩ := List.any_eq_true.mp hw
   obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hl
   have ay : a y = true := by simpa using value
-  have edge := atClause _ (Array.contains_iff_mem.mp (List.all_eq_true.mp pairs y hy))
+  have edge := he [(y, false), (p, false)] (List.mem_map.mpr ⟨y, hy, rfl⟩)
   change ((a y == false) || ((a p == false) || false)) = true at edge
   cases hp : a p with
   | false => rfl
   | true => simp [ay, hp] at edge
 
-/-- Original clause and literal ordering. A DIMACS variable k has Lean index k−1. -/
-def archived : CNF Nat := ⟨#[
-ARCHIVED_CLAUSES
-]⟩
+def rows (p q : Nat) (ys zs : List Nat) (head last : CNF.Clause Nat)
+    (middle : List (CNF.Clause Nat)) : List (CNF.Clause Nat) :=
+  [head, [(p, true), (q, true)]] ++ middle ++ [positive ys, positive zs, last] ++
+    exclusions p ys ++ exclusions q zs
 
-def firstChoices : List Nat := VARIABLES_0
-def secondChoices : List Nat := VARIABLES_1
-
-/-- Closed unsatisfiability theorem for all 150 clauses of the archived leaf. -/
-theorem archived_unsat : archived.Unsat := by
+theorem conflictingChoices (p q : Nat) (ys zs : List Nat) (head last : CNF.Clause Nat)
+    (middle : List (CNF.Clause Nat)) :
+    (⟨(rows p q ys zs head last middle).toArray⟩ : CNF Nat).Unsat := by
   intro a
-  cases h : archived.eval a with
+  cases h : (⟨(rows p q ys zs head last middle).toArray⟩ : CNF Nat).eval a with
   | false => rfl
   | true =>
-    have noFirst := blocked archived a PIVOT_0 firstChoices h (by decide +kernel) (by decide +kernel)
-    have noSecond := blocked archived a PIVOT_1 secondChoices h (by decide +kernel) (by decide +kernel)
-    have atClause : ∀ c ∈ archived.clauses, CNF.Clause.eval a c = true :=
-      Array.all_eq_true_iff_forall_mem.mp h
-    have pivotClause := atClause [(PIVOT_0, true), (PIVOT_1, true)]
-      (Array.contains_iff_mem.mp (by decide +kernel))
-    simp [noFirst, noSecond] at pivotClause
+    have sat : ∀ c ∈ rows p q ys zs head last middle, CNF.Clause.eval a c = true := by
+      intro c hc
+      exact Array.all_eq_true_iff_forall_mem.mp h c (by simpa using hc)
+    have hp := blocked a p ys (sat _ (by simp [rows])) (fun c hc => sat c (by simp [rows, hc]))
+    have hq := blocked a q zs (sat _ (by simp [rows])) (fun c hc => sat c (by simp [rows, hc]))
+    have anyPivot := sat [(p, true), (q, true)] (by simp [rows])
+    simp [hp, hq] at anyPivot
 
-/-- Removing only DIMACS clause 2 admits the explicit assignment below. -/
+/-- Archive order, including unused clauses. Lean index i denotes DIMACS variable i+1. -/
+def archivedRows : List (CNF.Clause Nat) := rows PIVOT_0 PIVOT_1 VARIABLES_0 VARIABLES_1
+  HEAD_ROW LAST_ROW MIDDLE_ROWS
+
+def archived : CNF Nat := ⟨archivedRows.toArray⟩
+
+theorem archived_unsat : archived.Unsat := conflictingChoices _ _ _ _ _ _ _
+
 theorem without_choice_sat :
-    (⟨archived.clauses.eraseIdx 1⟩ : CNF Nat).Sat
+    (⟨(archivedRows.eraseIdx 1).toArray⟩ : CNF Nat).Sat
       (fun i => i != PIVOT_0 && i != PIVOT_1) := by
-  unfold CNF.Sat
+  simp only [CNF.Sat, CNF.eval, List.all_toArray]
   decide +kernel
 
 end ArchivedEightCycle
