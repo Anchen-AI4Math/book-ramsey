@@ -38,8 +38,8 @@ if __name__ == "__main__":
     import os
     if "ORX_RUN_ID" in os.environ:
         from exact.local_driver import restrict
-        from exact.triangle_seven_last import run
-        print("Local resource limits", json.dumps(restrict(memory_mib=224, minimum_mib=100)), flush=True)
+        from exact.maximum_nine import run
+        print("Local resource limits", json.dumps(restrict(memory_mib=384, minimum_mib=160)), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}')
     result = baseline()
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))
