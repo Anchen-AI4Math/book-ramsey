@@ -8,10 +8,11 @@ from pathlib import Path
 from .lrat import read_cnf, replay
 
 
-def counter_rows(edge_count, radius):
+def counter_rows(order, radius):
     """All listed clauses hold when the auxiliary bits have actual prefix counts."""
+    edge_count = len(order)
     if radius == 0:
-        return edge_count, [(-i,) for i in range(1, edge_count + 1)]
+        return edge_count, [(-i,) for i in order]
     if radius >= edge_count:
         return edge_count, []
     count = edge_count
@@ -22,16 +23,17 @@ def counter_rows(edge_count, radius):
             prefixes[i, j] = count
     rows = []
     for i in range(1, edge_count + 1):
+        literal = order[i - 1]
         if i > radius:
-            rows.append((-i, -prefixes[i - 1, radius]))
+            rows.append((-literal, -prefixes[i - 1, radius]))
         if i < edge_count:
             for j in range(1, min(i, radius) + 1):
                 if i > j:
                     rows.append((-prefixes[i - 1, j], prefixes[i, j]))
                 if j == 1:
-                    rows.append((-i, prefixes[i, j]))
+                    rows.append((-literal, prefixes[i, j]))
                 else:
-                    rows.append((-i, -prefixes[i - 1, j - 1], prefixes[i, j]))
+                    rows.append((-literal, -prefixes[i - 1, j - 1], prefixes[i, j]))
     return count, rows
 
 
@@ -47,7 +49,10 @@ def audit(directory, proof=True):
         raise ValueError("Invalid center graph")
     index = {e: i for i, e in enumerate(edges, 1)}
     variables, rows = read_cnf(directory / "general.cnf")
-    count, expected = counter_rows(len(edges), radius)
+    order = config.get("counter_order", list(range(1, len(edges) + 1)))
+    if sorted(order) != list(range(1, len(edges) + 1)):
+        raise ValueError("Counter inputs must enumerate every edge exactly once")
+    count, expected = counter_rows(order, radius)
     if variables != count or rows[1:len(expected) + 1] != expected:
         raise ValueError("The CNF differs from the declared Hamming constraint")
     book_rows = rows[1 + len(expected):]

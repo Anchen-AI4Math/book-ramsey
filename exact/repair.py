@@ -24,6 +24,7 @@ class Books:
         self.red, self.blue = red, blue
         self.edges = list(itertools.combinations(range(self.n), 2))
         self.ids = {pair: i for i, pair in enumerate(self.edges, 1)}
+        self.order = list(self.ids.values())
         self.center = {tuple(sorted(e)) for e in center["red_edges"]}
         if len(self.center) != len(center["red_edges"]) or not self.center.issubset(self.ids):
             raise ValueError("Invalid center graph")
@@ -68,7 +69,7 @@ class Books:
 
     def formula(self, radius, ordered, minimum_degree, maximum_degree):
         formula = Formula(len(self.edges))
-        at_most(formula, list(range(1, len(self.edges) + 1)), radius)
+        at_most(formula, self.order, radius)
         if minimum_degree or maximum_degree < self.n - 1:
             # A seed-red edge becomes blue exactly when it is flipped.
             for v in range(self.n):
@@ -91,9 +92,78 @@ def preserve(trial, target, source, catalog, ordered, radius, result):
             shutil.copyfile(trial / name, target / name)
     shutil.copyfile(source, target / "center.json")
     write_json(target / "books.json", {"radius": radius, "red": catalog.red, "blue": catalog.blue,
-                                      "books": ordered})
+                                      "counter_order": catalog.order, "books": ordered})
     result["replay_solver_args"] = [Path(result["command"][0]).name, *result["command"][1:-3],
                                     "solution.txt", "general.cnf", "trace.lrat"]
+
+
+def disjoint_packing(catalog):
+    """Select existing books with disjoint edge sets. Every repair must hit each one."""
+    remaining = [(b, frozenset(catalog.clauses[b])) for b in itertools.islice(catalog.clauses, 512)]
+    packing = []
+    while remaining:
+        b, edges = min(remaining, key=lambda item: (
+            sum(not item[1].isdisjoint(other) for _, other in remaining), item[0][1:]))
+        if min(edges) <= 0:
+            raise AssertionError("Packing must use books present before any edit")
+        packing.append(b)
+        remaining = [(item, block) for item, block in remaining if edges.isdisjoint(block)]
+    return packing
+
+
+def unit_hints(clauses, new_clause):
+    """Find an explicit unit-propagation chain for a short packing lemma."""
+    assigned = {-lit for lit in new_clause}
+    hints = []
+    while True:
+        before = len(assigned)
+        for index, clause in enumerate(clauses, 1):
+            if any(lit in assigned for lit in clause):
+                continue
+            unset = [lit for lit in clause if -lit not in assigned]
+            if not unset:
+                return hints + [index]
+            if len(unset) == 1:
+                assigned.add(unset[0])
+                hints.append(index)
+        if len(assigned) == before:
+            raise ValueError("Packing lemma was not derivable by unit propagation")
+
+
+def certify_packing(catalog, packing, source, out):
+    """Group each disjoint book in the counter, then prove the j-th hit by induction."""
+    radius = len(packing) - 1
+    groups = [sorted(catalog.clauses[b]) for b in packing]
+    first = [edge for group in groups for edge in group]
+    used = set(first)
+    if len(used) != len(first):
+        raise ValueError("Books share edges")
+    catalog.order = first + [i for i in catalog.order if i not in used]
+    formula = catalog.formula(radius, packing, 0, catalog.n - 1)
+    target = out / f"radius-{radius}"
+    target.mkdir()
+    formula.write(target / "general.cnf")
+    prefix_length = 0
+    learned = []
+    for j, group in enumerate(groups[:-1], 1):
+        prefix_length += len(group)
+        before = sum(min(i, radius) for i in range(1, prefix_length))
+        learned.append((len(catalog.edges) + before + j,))
+    learned.append(())
+    with (target / "trace.lrat").open("w", encoding="ascii", newline="\n") as stream:
+        for lemma in learned:
+            hints = unit_hints(formula.clauses, lemma)
+            print(len(formula.clauses) + 1, *lemma, 0, *hints, 0, file=stream)
+            formula.clauses.append(lemma)
+    shutil.copyfile(source, target / "center.json")
+    write_json(target / "books.json", {"radius": radius, "red": catalog.red, "blue": catalog.blue,
+                                      "counter_order": catalog.order, "books": packing})
+    result = {"status": "UNSAT", "radius": radius, "certified_unsat": 1,
+              "method": "edge-disjoint monochromatic books", "seed_sha256": digest(source),
+              "replay": audit(target), "ball_size": sum(math.comb(len(catalog.edges), k)
+                                                       for k in range(radius + 1))}
+    write_json(target / "result.json", result)
+    return result
 
 
 def repair_radius(catalog, source, radius, out, solver, best, deadline, minimum_degree, maximum_degree):
@@ -165,12 +235,17 @@ def repair(source, out, solver, radii, seconds, minimum_degree, red=3, blue=10, 
             any(not 0 <= r <= len(catalog.edges) for r in radii)):
         raise ValueError("Invalid degree or radius")
     start = time.monotonic()
-    base_books = catalog.add(catalog.center, near=True)
+    catalog.add(catalog.center, near=False, per_spine=64)
+    packing = disjoint_packing(catalog)
+    packing_result = certify_packing(catalog, packing, source, out) if packing else None
+    catalog.add(catalog.center, near=True, per_spine=256)
+    base_books = len(catalog.clauses)
     best = {"score": triangle_score(graph, red, blue), "changes": [], "radius": 0, "round": 0}
     write_json(out / "best.json", graph)
     write_json(out / "best-metrics.json", best)
-    results, lower = [], -1
-    pending = sorted(set(radii))
+    results = [packing_result] if packing_result else []
+    lower = packing_result["radius"] if packing_result else -1
+    pending = sorted(r for r in set(radii) if r > lower)
     while pending and time.monotonic() < start + seconds:
         radius = pending.pop(0)
         result = repair_radius(catalog, source, radius, out, solver, best, start + seconds,
@@ -219,16 +294,17 @@ def run():
     print("General controls", json.dumps(native_controls(solver)), flush=True)
     print("Hamming controls", json.dumps(local_controls(solver)), flush=True)
     root = Path.home() / ".local/share/openresearch/files/book-ramsey/hamming-25" / os.environ["ORX_RUN_ID"]
-    origins = [("min-spines", "f115774ccd32f49d3e355abb95a3491d094b521fddbafbf6966de22329558362"),
+    origins = [("rewire-best", "7b74d02513cc500a0e84769d65cbe7e6546db1870b3264ebcac594f5545959e3"),
+               ("min-spines", "f115774ccd32f49d3e355abb95a3491d094b521fddbafbf6966de22329558362"),
                ("min-excess", "378d53a27fb0b3f44dce0d9698a4b4b0506ab2fc8804eb6c54e16e41f0e7e1cd")]
-    print('::orx:: {"phase":"repair","step":0,"of":2}', flush=True)
+    print("::orx:: " + json.dumps({"phase": "repair", "step": 0, "of": len(origins)}), flush=True)
     for i, (name, expected) in enumerate(origins, 1):
         path = Path(__file__).with_name("seeds") / f"{name}.json"
         if digest(path) != expected:
             raise ValueError(f"Seed file hash mismatch for {name}")
-        result = repair(path, root / name, solver, (4, 8, 12, 16), 90, 7, maximum_degree=10)
+        result = repair(path, root / name, solver, (8, 10, 12, 16), 90, 7, maximum_degree=10)
         print("Repair summary", name, json.dumps(result, sort_keys=True), flush=True)
-        print("::orx:: " + json.dumps({"phase": "repair", "step": i, "of": 2, "m": {
+        print("::orx:: " + json.dumps({"phase": "repair", "step": i, "of": len(origins), "m": {
             f"radius_{i}": result["largest_certified_radius"], f"best_violated_{i}": result["best"]["score"][0],
             f"best_excess_{i}": result["best"]["score"][1], "found_witness": int(result["witness"])}}), flush=True)
         if result["witness"]:
