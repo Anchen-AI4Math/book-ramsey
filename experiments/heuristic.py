@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -177,7 +178,7 @@ def save_best(output, graph, score, start):
     return summary
 
 
-def run_search(exe, output, available, cases, smoke, seed_path):
+def run_search(exe, output, available, cases, smoke, seed_bits):
     output.mkdir(exist_ok=True)
     best = None
     with (output / "trace.jsonl").open("w", encoding="utf-8") as trace:
@@ -191,7 +192,7 @@ def run_search(exe, output, available, cases, smoke, seed_path):
             config = {"seed": seed, "mode": mode, "start": start}
             args = [str(exe), str(ORDER), str(seed), str(steps), str(max_seconds), mode, start]
             if start == "published":
-                args.append(str(seed_path))
+                args.append(seed_bits)
             native_log = output / f"seed-{seed}.jsonl"
             error_log = output / f"seed-{seed}.stderr"
             with native_log.open("wb") as stdout, error_log.open("wb") as stderr:
@@ -211,6 +212,17 @@ def run_search(exe, output, available, cases, smoke, seed_path):
                         print(json.dumps({"new_best": summary}), flush=True)
             if child.returncode != 0 or not last or last["event"] != "end":
                 error = error_log.read_text(encoding="utf-8", errors="replace").strip()
+                if child.returncode & 0xffffffff == 0xc0000005 and shutil.which("gdb"):
+                    # Reproduce only startup, inside the same memory and CPU limits.
+                    debug_args = args[:]
+                    debug_args[3] = "1"
+                    try:
+                        subprocess.run(
+                            ["gdb", "--batch", "-ex", "run", "-ex", "bt", "--args", *debug_args],
+                            stdin=subprocess.DEVNULL, timeout=12, check=False,
+                        )
+                    except subprocess.TimeoutExpired:
+                        print("Native startup diagnostic timed out", flush=True)
                 raise RuntimeError(
                     f"Native search did not complete: {config}, exit={child.returncode} "
                     f"(0x{child.returncode & 0xffffffff:08x}), stderr={error!r}"
@@ -234,19 +246,20 @@ def run(smoke=False):
         exe = scratch / ("heuristic.exe" if sys.platform == "win32" else "heuristic")
         compiler = "g++"
         print(subprocess.check_output([compiler, "--version"], text=True).splitlines()[0], flush=True)
-        subprocess.run([compiler, "-std=c++14", "-O3", "-Wall", "-Wextra",
-                        "src/heuristic.cpp", "-o", str(exe)], check=True, timeout=30)
+        subprocess.run([compiler, "-std=c++14", "-O3", "-g", "-Wall", "-Wextra",
+                        "-static-libgcc", "-static-libstdc++", "src/heuristic.cpp", "-o", str(exe)],
+                       check=True, timeout=30)
         subprocess.run([str(exe), "check"], check=True, timeout=15)
         seed = json.loads(Path("certificates/seed24.json").read_text(encoding="utf-8"))
         # Lidický et al., arXiv:2407.07285v2, Appendix A, decoded in commit 8d9cd7d.
         if seed["n"] != 24 or evaluate(seed, 2, 10)["violated_spines"] != 0:
             raise RuntimeError("Published seed did not pass verification")
-        seed_path = scratch / "seed24.edges"
-        seed_path.write_text("".join(f"{min(u, v)} {max(u, v)}\n" for u, v in seed["red_edges"]),
-                             encoding="ascii")
+        red_edges = {tuple(sorted(edge)) for edge in seed["red_edges"]}
+        seed_bits = "".join("1" if (u, v) in red_edges else "0"
+                            for u in range(24) for v in range(u + 1, 24))
         report("build", 1, 1)
         output = scratch / "smoke" if smoke else Path("heuristic-output")
-        run_search(exe, output, available, cases, smoke, seed_path)
+        run_search(exe, output, available, cases, smoke, seed_bits)
         report("recheck", 0, 1)
         graph = json.loads((output / "best.json").read_text(encoding="utf-8"))
         result = evaluate(graph)

@@ -3,7 +3,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <fstream>
 #include <iostream>
 #include <random>
 #include <stdexcept>
@@ -183,20 +182,24 @@ bool disjoint_lines(int a, int b) {
     return pair_masks[a - 12] & pair_masks[b - 12];
 }
 
-Graph start(Random& random, int order, const std::string& kind, const std::string& seed_path = "") {
+Graph start(Random& random, int order, const std::string& kind, const std::string& seed_bits = "") {
     Graph graph(order, 2, 9);
     if (kind == "published") {
-        std::ifstream input(seed_path);
-        if (!input) throw std::runtime_error("Cannot read the published seed");
-        int u, v;
-        while (input >> u >> v) {
-            if (u < 0 || v <= u || v >= 24 || graph.is_red(u, v) ||
-                !graph.allowed(graph.ids[u][v])) {
-                throw std::runtime_error("Invalid published seed edge");
-            }
-            graph.toggle(u, v);
+        constexpr int seed_order = 24;
+        if (seed_bits.size() != seed_order * (seed_order - 1) / 2) {
+            throw std::runtime_error("Invalid published seed length");
         }
-        if (!input.eof()) throw std::runtime_error("Cannot parse the published seed");
+        std::size_t index = 0;
+        for (int u = 0; u < seed_order; ++u) {
+            for (int v = u + 1; v < seed_order; ++v) {
+                const char bit = seed_bits[index++];
+                if (bit == '0') continue;
+                if (bit != '1' || !graph.allowed(graph.ids[u][v])) {
+                    throw std::runtime_error("Invalid published seed edge");
+                }
+                graph.toggle(u, v);
+            }
+        }
         // Extend once at random. Every edge, including old ones, can then flip.
         std::vector<int> vertices;
         for (int vertex = 0; vertex < 24; ++vertex) vertices.push_back(vertex);
@@ -255,15 +258,15 @@ bool memory_pressure() {
 }
 
 void search(int order, int seed, int steps, int max_seconds, const std::string& mode,
-            const std::string& kind, const std::string& seed_path) {
+            const std::string& kind, const std::string& seed_bits) {
     if ((order != 25 && order != 26) || seed < 0 || steps < 1 || max_seconds < 1 ||
         (mode != "tabu" && mode != "anneal") ||
         (kind != "random" && kind != "bipartite" && kind != "schlafli" &&
-         (kind != "published" || order != 25 || seed_path.empty()))) {
+         (kind != "published" || order != 25 || seed_bits.empty()))) {
         throw std::runtime_error("Invalid search parameters");
     }
     Random random(seed);
-    auto graph = start(random, order, kind, seed_path);
+    auto graph = start(random, order, kind, seed_bits);
     std::array<int, max_edges> taboo_until{};
     Score best = graph.score;
     record(graph, 0);
@@ -376,7 +379,7 @@ int main(int argc, char** argv) {
                    argv[5], argv[6], argc == 8 ? argv[7] : "");
         } else {
             throw std::runtime_error(
-                "Usage: heuristic check | ORDER SEED STEPS MAX_SECONDS MODE START [SEED_PATH]");
+                "Usage: heuristic check | ORDER SEED STEPS MAX_SECONDS MODE START [SEED_BITS]");
         }
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
