@@ -34,9 +34,9 @@ theorem canonicalPage_eval (vs : List Nat) (red : Nat → Nat → Bool)
       graphAssignment vs red (.triangle color u v w) := by
   unfold canonicalPage
   split
-  · simp only [graphAssignment, symm w u, symm w v, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
+  · simp only [graphAssignment, symm w u, symm w v, Bool.and_left_comm, Bool.and_comm]
   · split
-    · simp only [graphAssignment, symm w v, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
+    · simp only [graphAssignment, symm w v, Bool.and_left_comm, Bool.and_comm]
     · rfl
 
 theorem canonicalPageCount (vs : List Nat) (red : Nat → Nat → Bool)
@@ -51,7 +51,7 @@ theorem canonicalDegreeCount (vs : List Nat) (red : Nat → Nat → Bool)
     trueCount (graphAssignment vs red) (canonicalDegreeInputs vs u) =
       trueCount (graphAssignment vs red) (graphDegreeInputs vs u) := by
   simp [trueCount, canonicalDegreeInputs, graphDegreeInputs, List.countP_map, Function.comp_def,
-    literalTrue, canonicalEdge_eval vs red symm, graphAssignment]
+    literalTrue, canonicalEdge_eval vs red symm] <;> rfl
 
 theorem canonicalPageUpper_condition (vs : List Nat) (red : Nat → Nat → Bool)
     (symm : ∀ u v, red u v = red v u) (color : Bool) (u v cap : Nat)
