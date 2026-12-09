@@ -1,0 +1,96 @@
+"""Elaborate the graph-to-LRAT interface and replay its declarations with Lean's kernel."""
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+
+from baseline import baseline
+from exact.local_driver import restrict
+from verification.lean_lrat_ranges import RAMSEY_FILES, VERSION, default_lean, execute, sha
+
+
+MODULES = ("BookRamseyCertificate", "BookRamseyCertificateChecks")
+THEOREMS = {
+    "sat_iff_clauses", "excludes_of_lrat", "excludes_cover",
+    "degreeTen_partition", "excludes_degreeTen", "opposite_checked",
+    "compatible_rejected", "missing_hint_rejected", "opposite_has_no_assignment",
+    "count_twelve", "count_thirteen",
+}
+AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def read_axioms(output):
+    pattern = r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)"
+    result = {}
+    for name, values in re.findall(pattern, output):
+        deps = [value.strip() for value in values.split(",") if value.strip()]
+        if set(deps) - AXIOMS:
+            raise ValueError(f"Unexpected axiom in {name}: {deps}")
+        result[name] = deps
+    if {name.split(".")[-1] for name in result} != THEOREMS:
+        raise ValueError(f"Incomplete kernel axiom report: {list(result)}")
+    return result
+
+
+def run():
+    limits = restrict(memory_mib=1024, minimum_mib=320)
+    out = RAMSEY_FILES / "lean-certificate-bridge" / os.environ["ORX_RUN_ID"]
+    out.mkdir(parents=True)
+    print("local caps", json.dumps(limits), flush=True)
+    baseline_record = baseline()
+    print("1024 five-vertex colorings and K11,11", baseline_record, flush=True)
+    lean = default_lean()
+    checker = lean.with_name("leanchecker" + lean.suffix)
+    env = dict(os.environ, LEAN_PATH=str(out), LEAN_NUM_THREADS="1")
+    env["PATH"] = str(lean.parent) + os.pathsep + env.get("PATH", "")
+    rc, version, _, _ = execute([lean, "--version"], env)
+    if rc or f"version {VERSION}," not in version:
+        raise RuntimeError(f"Unexpected Lean executable: {version}")
+    receipt = {"version": version, "resources": limits, "baseline": baseline_record,
+               "lean_sha256": sha(lean), "leanchecker_sha256": sha(checker), "modules": []}
+    sources = Path(__file__).with_name("lean")
+    print('::orx:: {"phase":"elaborate","step":0,"of":2}', flush=True)
+    for i, name in enumerate(MODULES, 1):
+        src = out / (name + ".lean")
+        shutil.copyfile(sources / src.name, src)
+        olean = out / (name + ".olean")
+        command = [lean, "-j1", "-R", out, "-o", olean, src]
+        rc, output, seconds, free = execute(command, env, timeout=75)
+        (out / (name + ".log")).write_text(output + "\n", encoding="utf8")
+        if rc or not olean.exists() or "warning:" in output:
+            raise RuntimeError(f"Lean rejected {name}: {output}")
+        if i == 2:
+            receipt["axioms"] = read_axioms(output)
+        receipt["modules"].append({"name": name, "source_sha256": sha(src),
+                                   "olean_sha256": sha(olean), "seconds": seconds,
+                                   "minimum_available_mib": free})
+        print("Elaborated", name, flush=True)
+        print("::orx:: " + json.dumps({"phase": "elaborate", "step": i, "of": 2,
+                                      "m": {"imported_modules": i}}), flush=True)
+    print('::orx:: {"phase":"kernel","step":0,"of":2}', flush=True)
+    for i, record in enumerate(receipt["modules"], 1):
+        name = record["name"]
+        rc, output, seconds, free = execute([checker, "--verbose", name], env, timeout=75)
+        (out / (name + "-kernel.log")).write_text(output + "\n", encoding="utf8")
+        if rc or f"replaying {name}" not in output:
+            raise RuntimeError(f"Kernel replay failed for {name}: {output}")
+        record.update(kernel_seconds=seconds, kernel_minimum_available_mib=free)
+        print("Kernel replayed", name, flush=True)
+        print("::orx:: " + json.dumps({"phase": "kernel", "step": i, "of": 2,
+                                      "m": {"replayed_modules": i}}), flush=True)
+    receipt["intervals"] = [[1, 4], [5, 9], [10, 12], [13, 15], [16, 20], [21, 25]]
+    receipt["covered_counts"] = 25
+    receipt["closed_lrat_controls"] = {"accepted": 1, "rejected": 2}
+    receipt["open_premises"] = ["The graph encoding gives the exact six formulas a model.",
+                                "The concrete six LRAT check equalities are kernel terms."]
+    shutil.copyfile(sources / "README-certificate-bridge.md", out / "README.md")
+    manifest = out / "manifest.json"
+    manifest.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf8")
+    print("Kernel-replayed", len(THEOREMS), "named theorems, 6 intervals, 25 counts,"
+          " 1 accepting and 2 rejecting LRAT controls. Manifest SHA-256", sha(manifest), flush=True)
+
+
+if __name__ == "__main__":
+    run()
