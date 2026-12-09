@@ -8,6 +8,7 @@ import json
 from math import perm
 import os
 from pathlib import Path
+from time import monotonic
 from theory.extension_lp import bounds, classes, pairs
 
 
@@ -41,7 +42,7 @@ def build(n, catalog):
             if not len(exts):
                 continue
             x, y = exts % (1<<k), (exts >> k) % (1<<k)
-            tests = [(name,c,np.array(f)) for name,c,f in bounds(k,h)]
+            tests = [(name,c,np.array(f)) for name,c,f in bounds(k,h,12)]
 
             def record(key, coeff):
                 row = np.zeros(len(kept), dtype=np.int32)
@@ -84,21 +85,38 @@ def solve(catalog):
     scaled = a.multiply((1/scale)[:,None]).tocsr()
     # Each q is proportional to the probability of one specific labeling.
     # A positive minimax optimum separates every nonnegative q of unit sum.
-    opt = linprog(np.r_[np.zeros(nc), 1],
-                  A_ub=hstack([scaled, -np.ones((nr,1))], format='csr'), b_ub=np.zeros(nr),
-                  A_eq=[np.r_[np.ones(nc),0]], b_eq=[1], bounds=[(0,None)]*nc+[(None,None)],
-                  method='highs-ds', options={'threads':1,'time_limit':180})
-    print('solver', opt.status, opt.message, 'iterations', opt.nit, flush=True)
-    if not opt.success:
-        return -1
-    print('separation', opt.fun, flush=True)
-    if opt.fun <= 1e-10:
+    # Begin with linear root constraints. On later rounds retain all active rows
+    # and add the largest violations from the full, exact sparse matrix.
+    active = np.array([s.startswith('6/') for s in names], dtype=bool)
+    stop = monotonic() + 240
+    while True:
+        remaining = stop - monotonic()
+        if remaining < 1:
+            return -1
+        num = int(sum(active))
+        opt = linprog(np.r_[np.zeros(nc), 1],
+                      A_ub=hstack([scaled[active], -np.ones((num,1))], format='csr'),
+                      b_ub=np.zeros(num), A_eq=[np.r_[np.ones(nc),0]], b_eq=[1],
+                      bounds=[(0,None)]*nc+[(None,None)],method='highs-ipm',
+                      options={'threads':1,'time_limit':remaining})
+        print('active',num,'solver',opt.status,opt.message,'iterations',opt.nit,flush=True)
+        if not opt.success:
+            return -1
+        print('separation', opt.fun, flush=True)
+        if opt.fun > 1e-10:
+            break
         q = opt.x[:-1]
-        print('largest scaled row', max(scaled@q), 'min entry', min(q), flush=True)
-        Path('seven-relaxation-25.json').write_text(json.dumps(
-            {str(h):float(v) for h,v in zip(graphs,q) if v}), encoding='utf-8')
-        return 0
-    w = [max(0,round(1e18*x)) for x in -opt.ineqlin.marginals/scale]
+        residual = scaled @ q
+        print('largest scaled row', max(residual), 'min entry', min(q), flush=True)
+        violated = np.flatnonzero((~active) & (residual > 1e-9))
+        if not len(violated):
+            Path('seven-relaxation-25.json').write_text(json.dumps(
+                {str(h):float(v) for h,v in zip(graphs,q) if v}), encoding='utf-8')
+            return 0
+        active[violated[np.argsort(residual[violated])[-128:]]] = True
+    w = [0]*nr
+    for r,x in zip(np.flatnonzero(active), -opt.ineqlin.marginals):
+        w[r] = max(0, round(1e18*x/scale[r]))
     totals = [0]*nc
     for r,weight in enumerate(w):
         if weight:
@@ -107,7 +125,7 @@ def solve(catalog):
     print('minimum integer column', min(totals), flush=True)
     if min(totals) <= 0:
         return 0
-    cert = dict(n=25, k=7, min_column=min(totals),
+    cert = dict(n=25, k=7, degree_limit=12, min_column=min(totals),
                 rows={key:v for key,v in zip(names,w) if v})
     Path('seven-certificate-25.json').write_text(json.dumps(cert), encoding='utf-8')
     return 1
@@ -118,7 +136,13 @@ def main():
     limit_process()
     for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS'):
         os.environ[key]='1'
-    catalog = {k:classes(k) for k in (5,6,7)}
+    from theory.extension_lp import solve as solve_six
+    catalog = {k:classes(k) for k in (4,5,6)}
+    if solve_six(25, catalog, degree_limit=12):
+        print('::orx:: '+json.dumps(dict(phase='extensions',step=1,of=1,
+              m={'order':25,'certified':1,'solver_finished':1,'proof_vertices':6})),flush=True)
+        return
+    catalog[7] = classes(7)
     assert len(catalog[7][1]) == 1044
     _, graphs, control_matrix = build(22,catalog)
     weight = {}

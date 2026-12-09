@@ -34,7 +34,7 @@ def classes(k):
     return ids, representatives
 
 
-def bounds(k, graph):
+def bounds(k, graph, degree_limit=13):
     """Return (name, remaining capacity, incidence truth table for one new vertex)."""
     neighbors = [0] * k
     for i, (a, b) in enumerate(pairs(k)):
@@ -43,7 +43,7 @@ def bounds(k, graph):
             neighbors[b] |= 1 << a
     full = (1 << k) - 1
     for v in range(k):
-        yield f'd{v}', 13 - neighbors[v].bit_count(), [
+        yield f'd{v}', degree_limit - neighbors[v].bit_count(), [
             int(bool(col & (1 << v))) for col in range(1 << k)]
     for a, b in pairs(k):
         red = bool(neighbors[a] & (1 << b))
@@ -56,7 +56,7 @@ def bounds(k, graph):
             int((col & mask) == (mask if red else 0)) for col in range(1 << k)]
 
 
-def rows(n, catalog):
+def rows(n, catalog, degree_limit=13):
     import numpy as np
 
     ids, six = catalog[6]
@@ -71,7 +71,7 @@ def rows(n, catalog):
             labels = [j for _, j in options]
             x = np.array([ext & ((1 << k)-1) for ext, _ in options])
             y = np.array([(ext >> k) & ((1 << k)-1) for ext, _ in options])
-            constraints = [(name, cap, np.array(inc)) for name, cap, inc in bounds(k, h)]
+            constraints = [(name, cap, np.array(inc)) for name, cap, inc in bounds(k, h, degree_limit)]
 
             def record(key, coefficients):
                 integers = np.zeros(len(six), dtype=np.int64)
@@ -98,12 +98,12 @@ def rows(n, catalog):
     return names, np.array(result)
 
 
-def solve(n, catalog):
+def solve(n, catalog, degree_limit=13):
     import numpy as np
     import scipy
     from scipy.optimize import linprog
 
-    names, mat = rows(n, catalog)
+    names, mat = rows(n, catalog, degree_limit)
     nr, nc = mat.shape
     # Maximize the least column of a convex combination of rows.
     problem = np.column_stack((-mat.T, np.ones(nc)))
@@ -134,7 +134,7 @@ def solve(n, catalog):
     sums = [sum(w*int(x) for w, x in zip(weights, col) if w) for col in mat.T]
     if min(sums) <= 0:
         return False
-    certificate = dict(n=n, min_column=min(sums),
+    certificate = dict(n=n, degree_limit=degree_limit, min_column=min(sums),
                        rows={name:w for name,w in zip(names,weights) if w})
     print('certificate', json.dumps(certificate), flush=True)
     Path(f'extension-certificate-{n}.json').write_text(json.dumps(certificate), encoding='utf-8')
