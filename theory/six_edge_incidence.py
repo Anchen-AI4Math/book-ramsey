@@ -1,4 +1,4 @@
-"""Coordinate the integer search over the two six-edge types and four histograms."""
+"""Coordinate the integer search over a table of exterior graphs and histograms."""
 from collections import Counter
 from itertools import combinations, permutations, product
 from pathlib import Path
@@ -53,12 +53,13 @@ def control(binary):
     return len(rows)**5,count
 
 
-def main():
+def main(cells=None, output='six-edge-incidence', passes=(4.0,)):
     resources=restrict(memory_mib=375,minimum_mib=110)
     print('resources',resources,flush=True)
-    cells = [(126,[4,0,n,21-n]) for n in (4,6)]+[(207,[4,1,n,20-n]) for n in (4,6)]
+    if cells is None:
+        cells = [(126,[4,0,n,21-n]) for n in (4,6)]+[(207,[4,1,n,20-n]) for n in (4,6)]
     assert all(sum(h)==25 for _,h in cells)
-    base=Path.home()/'.local/share/openresearch/files/book-ramsey/theory-certificates/six-edge-incidence'/os.environ['ORX_RUN_ID']
+    base=Path.home()/'.local/share/openresearch/files/book-ramsey/theory-certificates'/output/os.environ['ORX_RUN_ID']
     base.mkdir(parents=True)
     tasks=[]
     for g,h in cells:
@@ -78,24 +79,29 @@ def main():
         print('labelled matrices and canonical multisets',control(binary),flush=True)
         print('degree orbits',len(tasks),'after counting',list(map(len,pending)),flush=True)
         start=time.monotonic()
-        for pos,i in enumerate(ordered):
-            if free_bytes()<RESERVE or time.monotonic()-start>200: break
-            r=tasks[i]
-            args=[r['graph'],*r['degrees'],*r['private'],4.0]
-            try:
-                data=subprocess.check_output([binary,*map(str,args)],text=True,timeout=12).split()
-            except subprocess.TimeoutExpired:
-                r['status']='time_limit'
+        for seconds in passes:
+            for pos,i in enumerate(ordered):
+                if free_bytes()<RESERVE or time.monotonic()-start>200: break
+                r=tasks[i]
+                if r['status'] not in ('pending','time_limit'):
+                    continue
+                args=[r['graph'],*r['degrees'],*r['private'],seconds]
+                r['time_budget']=seconds
+                try:
+                    data=subprocess.check_output([binary,*map(str,args)],text=True,timeout=seconds+8).split()
+                except subprocess.TimeoutExpired:
+                    r['status']='time_limit'
+                else:
+                    assert data[0] in ('row_open','time_limit','excluded')
+                    r.update(status=data[0],nodes=int(data[1]),complete_matrices=int(data[2]))
+                    if r['status']=='row_open':
+                        r['private_masks']=list(map(int,data[3:]))
+                        assert len(r['private_masks'])==32 and sum(r['private_masks'])==16
                 save()
-                continue
-            r.update(status=data[0],nodes=int(data[1]),complete_matrices=int(data[2]))
-            if r['status']=='row_open':
-                r['private_masks']=list(map(int,data[3:]))
-                assert len(r['private_masks'])==32 and sum(r['private_masks'])==16
-            save()
-            if pos%8==0:
-                print('::orx:: '+json.dumps(dict(phase='completion',step=pos+1,of=len(ordered),
-                      m=dict(excluded_orbits=sum(x['status'] in ('count_excluded','excluded') for x in tasks)))),flush=True)
+                if pos%8==0:
+                    print('::orx:: '+json.dumps(dict(phase='completion',
+                          step=len(ordered)-sum(x['status']=='pending' for x in tasks),of=len(ordered),
+                          m=dict(excluded_orbits=sum(x['status'] in ('count_excluded','excluded') for x in tasks)))),flush=True)
     closed=0
     for g,h in cells:
         states=Counter(r['status'] for r in tasks if (r['graph'],r['h'])==(g,h))

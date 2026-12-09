@@ -40,4 +40,5 @@ if __name__ == "__main__":
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))
     print('::orx:: {"phase":"verify","step":1,"of":1,"m":{"witness_order":22,"violated_spines":0}}')
     from theory.six_edge_incidence import main
-    main()
+    from theory.five_edge_cells import five_edge_cells
+    main(five_edge_cells(),output='five-edge-incidence',passes=(0.5,4.0))
