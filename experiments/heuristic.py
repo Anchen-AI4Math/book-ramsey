@@ -17,13 +17,8 @@ from verifier import evaluate
 MIB = 1024**2
 RESERVE = 2 * 1024 * MIB
 MEMORY_LIMIT = 512 * MIB
-MODES = ("tabu", "rewire")
 ORDER = 25
-CASES = tuple(
-    (202612250 + i, mode, i)
-    for i in range(5)
-    for mode in MODES
-)
+PAIRS = tuple((u, v) for u in range(ORDER) for v in range(u + 1, ORDER))
 
 
 def windows_limits():
@@ -168,53 +163,56 @@ def save_best(output, graph, score, start):
     spines = violations(graph)
     if (len(spines), sum(spine["excess"] for spine in spines)) != score:
         raise RuntimeError("Exported violation list disagrees with verifier")
-    max_red_degree = max(
+    degrees = [
         sum(vertex in edge for edge in graph["red_edges"]) for vertex in range(graph["n"])
-    )
-    if max_red_degree > 11:
-        raise RuntimeError("Search exceeded the red-degree cap")
+    ]
+    if min(degrees) < 8 or max(degrees) > 10:
+        raise RuntimeError("Search exceeded the red-degree range")
     digest = write_json(output / "best.json", graph)
     write_json(output / "violations.json", spines)
-    summary = dict(result, **start, sha256=digest, max_red_degree=max_red_degree)
+    summary = dict(result, **start, sha256=digest, min_red_degree=min(degrees),
+                   max_red_degree=max(degrees))
     write_json(output / "best_summary.json", summary)
     return summary
 
 
-def published_starts():
-    data = json.loads(Path("certificates/wesley24.json").read_text(encoding="utf-8"))
-    if len(data["graph6"]) != 5 or len(set(data["graph6"])) != 5:
-        raise RuntimeError("Expected five published 24-vertex starts")
-    print(json.dumps({"published_start_source": data["source"], "max_red_degree": 11}),
-          flush=True)
-    seeds = []
-    for record in data["graph6"]:
-        if len(record) != 47 or record[0] != "W" or any(not 63 <= ord(c) <= 126 for c in record):
-            raise RuntimeError("Invalid graph6 start")
-        bits = iter("".join(f"{ord(c) - 63:06b}" for c in record[1:]))
-        edges = {(u, v) for v in range(1, 24) for u in range(v) if next(bits) == "1"}
-        if evaluate({"n": 24, "red_edges": list(edges)}, 2, 10)["violated_spines"] != 0:
-            raise RuntimeError("Published seed did not pass verification")
-        seeds.append("".join("1" if (u, v) in edges else "0"
-                             for u in range(24) for v in range(u + 1, 24)))
-    return seeds
+def neighborhood_starts():
+    rows = json.loads(Path("certificates/neighborhood-starts.json").read_text(encoding="utf-8"))["starts"]
+    if len(rows) != 3 or len({row["sha256"] for row in rows}) != 3:
+        raise RuntimeError("Expected three previously reviewed starts")
+    starts = []
+    for row in rows:
+        graph = row["graph"]
+        raw = (json.dumps(graph, separators=(",", ":")) + "\n").encode("ascii")
+        if graph["n"] != ORDER or hashlib.sha256(raw).hexdigest() != row["sha256"]:
+            raise RuntimeError("Start does not match the recorded order and hash")
+        result = evaluate(graph)
+        edges = {tuple(edge) for edge in graph["red_edges"]}
+        if not edges <= set(PAIRS):
+            raise RuntimeError("Start has a noncanonical edge order")
+        bits = "".join("1" if edge in edges else "0" for edge in PAIRS)
+        starts.append((row["source"], bits))
+        print(json.dumps({"neighborhood_start": row["source"], "sha256": row["sha256"],
+                          "initial_score": [result["violated_spines"], result["excess_pages"]]}),
+              flush=True)
+    return starts
 
 
-def run_search(exe, output, available, cases, smoke, seeds):
+def run_search(exe, output, available, cases, smoke):
     output.mkdir(exist_ok=True)
     best = None
     with (output / "trace.jsonl").open("w", encoding="utf-8") as trace:
         report("search", 0, len(cases))
-        for index, (seed, mode, source_index) in enumerate(cases, 1):
+        for index, (seed, source, bits) in enumerate(cases, 1):
             if available() < RESERVE + MEMORY_LIMIT:
                 print("Ending search at memory reserve", flush=True)
                 break
-            steps = 60000 if smoke else (3_000_000 if mode == "tabu" else 2_000_000)
-            max_seconds = 24
-            config = {"seed": seed, "mode": mode, "start": f"wesley-{source_index + 1}"}
-            args = [str(exe), str(ORDER), str(seed), str(steps), str(max_seconds),
-                    mode, "published", seeds[source_index]]
-            native_log = output / f"seed-{seed}-{mode}.jsonl"
-            error_log = output / f"seed-{seed}-{mode}.stderr"
+            steps = 24 if smoke else 1200
+            max_seconds = 3 if smoke else 20
+            config = {"seed": seed, "mode": "neighborhood", "start": source}
+            args = [str(exe), "neighborhood", str(seed), str(steps), str(max_seconds), bits]
+            native_log = output / f"seed-{seed}.jsonl"
+            error_log = output / f"seed-{seed}.stderr"
             started = monotonic()
             with native_log.open("wb") as stdout, error_log.open("wb") as stderr:
                 child = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=stdout,
@@ -262,7 +260,6 @@ def run_search(exe, output, available, cases, smoke, seeds):
 
 def run(smoke=False):
     available = apply_limits()
-    cases = CASES[:2] if smoke else CASES
     report("build", 0, 1)
     with tempfile.TemporaryDirectory(prefix="book-heuristic-") as tmp:
         scratch = Path(tmp)
@@ -273,10 +270,12 @@ def run(smoke=False):
                         "-static-libgcc", "-static-libstdc++", "src/heuristic.cpp", "-o", str(exe)],
                        check=True, timeout=30)
         subprocess.run([str(exe), "check"], check=True, timeout=15)
-        seeds = published_starts()
+        starts = neighborhood_starts()
+        cases = [(202612600 + 2 * i + j, source, bits) for i, (source, bits) in enumerate(starts)
+                 for j in range(1 if smoke else 2)]
         report("build", 1, 1)
         output = scratch / "smoke" if smoke else Path("heuristic-output")
-        run_search(exe, output, available, cases, smoke, seeds)
+        run_search(exe, output, available, cases, smoke)
         report("recheck", 0, 1)
         graph = json.loads((output / "best.json").read_text(encoding="utf-8"))
         result = evaluate(graph)

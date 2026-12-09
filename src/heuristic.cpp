@@ -404,6 +404,168 @@ void check_cache(const Graph& graph) {
     }
 }
 
+// Once the root is removed, only its contribution to the other spines
+// and the pages of its own spines depend on the replacement neighborhood.
+class NeighborhoodScore {
+public:
+    NeighborhoodScore(const Graph& graph, int root)
+        : graph(graph), vertices(graph.full ^ (Mask{1} << root)) {
+        for (int edge = 0; edge < static_cast<int>(graph.edges.size()); ++edge) {
+            const auto endpoints = graph.edges[edge];
+            const int u = endpoints.first;
+            const int v = endpoints.second;
+            if (u == root || v == root) continue;
+            const bool color = graph.is_red(edge);
+            const bool old_page = graph.is_red(root, u) == color && graph.is_red(root, v) == color;
+            const int base_pages = graph.pages[edge] - old_page;
+            const int cap = graph.limits[color];
+            base.first += base_pages > cap;
+            base.second += std::max(0, base_pages - cap);
+            if (base_pages >= cap) excess_edges[color][u] |= Mask{1} << v;
+            if (base_pages == cap) new_violations[color][u] |= Mask{1} << v;
+        }
+    }
+
+    Score operator()(Mask red) const {
+        const Mask blue = vertices ^ red;
+        Score score = base;
+        for (Mask bits = vertices; bits; bits &= bits - 1) {
+            const int u = __builtin_ctz(bits);
+            const bool color = (red >> u) & 1;
+            const Mask same = color ? red : blue;
+            score.first += count(same & new_violations[color][u]);
+            score.second += count(same & excess_edges[color][u]);
+            const Mask root_spine_pages = color ? (same & graph.red[u])
+                                                : (same & ~(graph.red[u] | (Mask{1} << u)));
+            const int excess = std::max(0, count(root_spine_pages) - graph.limits[color]);
+            score.first += excess > 0;
+            score.second += excess;
+        }
+        return score;
+    }
+
+private:
+    const Graph& graph;
+    Mask vertices;
+    Score base{};
+    std::array<Mask, max_order> excess_edges[2]{};
+    std::array<Mask, max_order> new_violations[2]{};
+};
+
+void replace_neighborhood(Graph& graph, int root, Mask replacement) {
+    for (Mask changed = graph.red[root] ^ replacement; changed; changed &= changed - 1) {
+        const int edge = graph.ids[root][__builtin_ctz(changed)];
+        graph.apply(edge, graph.preview(edge));
+    }
+}
+
+struct NeighborhoodMove {
+    bool present = false;
+    Mask red = 0;
+    Score score{};
+};
+
+NeighborhoodMove best_neighborhood(const Graph& graph, int root, int minimum_change,
+                                   std::chrono::steady_clock::time_point deadline,
+                                   std::uint64_t& evaluated) {
+    constexpr int minimum_degree = 8;
+    constexpr int maximum_degree = 10;
+    Mask mandatory = 0;
+    Mask optional = 0;
+    for (int u = 0; u < graph.n; ++u) {
+        if (u == root) continue;
+        const int without_root = count(graph.red[u]) - graph.is_red(root, u);
+        if (without_root < minimum_degree) mandatory |= Mask{1} << u;
+        else if (without_root < maximum_degree) optional |= Mask{1} << u;
+    }
+    NeighborhoodScore score(graph, root);
+    NeighborhoodMove best;
+    int inspected = 0;
+    int best_distance = 0;
+    for (Mask subset = optional; ; subset = (subset - 1) & optional) {
+        if ((++inspected & 8191) == 0 && std::chrono::steady_clock::now() >= deadline) break;
+        const Mask red = mandatory | subset;
+        const int degree = count(red);
+        const int distance = count(red ^ graph.red[root]);
+        if (degree >= minimum_degree && degree <= maximum_degree && distance >= minimum_change) {
+            const Score candidate = score(red);
+            ++evaluated;
+            if (!best.present || candidate < best.score ||
+                (candidate == best.score && distance > best_distance)) {
+                best = {true, red, candidate};
+                best_distance = distance;
+            }
+        }
+        if (!subset) break;
+    }
+    return best;
+}
+
+void neighborhood_search(const std::string& bits, int seed, int steps, int max_seconds) {
+    Graph graph(25, 2, 9);
+    if (bits.size() != graph.edges.size() || seed < 0 || steps < 1 || max_seconds < 1) {
+        throw std::runtime_error("Invalid neighborhood search arguments");
+    }
+    for (std::size_t i = 0; i < bits.size(); ++i) {
+        if (bits[i] != '0' && bits[i] != '1') throw std::runtime_error("Invalid red edge bit");
+        if (bits[i] == '1') graph.toggle(graph.edges[i].first, graph.edges[i].second);
+    }
+    for (int v = 0; v < graph.n; ++v) {
+        if (count(graph.red[v]) < 8 || count(graph.red[v]) > 10) {
+            throw std::runtime_error("Start has a red degree outside the search range");
+        }
+    }
+    graph.initialize();
+    auto incumbent = graph;
+    Score best = graph.score;
+    record(graph, 0);
+    Random random(seed);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(max_seconds);
+    std::uint64_t evaluated = 0;
+    int accepted = 0;
+    int large_moves = 0;
+    int step = 0;
+    const char* reason = "steps";
+    while (step < steps && best.first > 0) {
+        if ((step & 15) == 0 && memory_pressure()) {
+            reason = "memory";
+            break;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            reason = "deadline";
+            break;
+        }
+        ++step;
+        const bool restart = step % 64 == 0;
+        if (restart) graph = incumbent;
+        int root = pick(random, graph.n);
+        if (pick(random, 4) != 0) {
+            int spine = graph.violations[pick(random, static_cast<int>(graph.violations.size()))];
+            const auto endpoints = graph.edges[spine];
+            root = pick(random, 2) ? endpoints.first : endpoints.second;
+        }
+        const int change = step % 16 == 0 ? 8 : 2;
+        const auto move = best_neighborhood(graph, root, change, deadline, evaluated);
+        if (!move.present) continue;
+        if (change == 8 || anneal(graph.score, move.score, step * 500, random)) {
+            large_moves += count(graph.red[root] ^ move.red) >= 8;
+            replace_neighborhood(graph, root, move.red);
+            if (move.score != graph.score) throw std::runtime_error("Neighborhood score mismatch");
+            ++accepted;
+            if (graph.score < best) {
+                best = graph.score;
+                incumbent = graph;
+                record(graph, step);
+            }
+        }
+    }
+    if (best.first == 0) reason = "found";
+    std::cout << "{\"event\":\"end\",\"step\":" << step << ",\"reason\":\"" << reason << '"'
+              << ",\"evaluated_neighborhoods\":" << evaluated << ",\"accepted_moves\":" << accepted
+              << ",\"large_moves\":" << large_moves << ",\"violated_spines\":" << best.first
+              << ",\"excess_pages\":" << best.second << "}" << std::endl;
+}
+
 void self_test() {
     for (int mask = 0; mask < 1024; ++mask) {
         Graph graph(5, 1, 2);
@@ -447,14 +609,24 @@ void self_test() {
         check_cache(graph);
     }
     if (paired < 300) throw std::runtime_error("Rewire control moved too few pairs");
+    for (int trial = 0; trial < 1024; ++trial) {
+        const int root = pick(random, graph.n);
+        const Mask mask = (static_cast<Mask>(random()) & graph.full) & ~(Mask{1} << root);
+        const Score proposed = NeighborhoodScore(graph, root)(mask);
+        replace_neighborhood(graph, root, mask);
+        if (graph.score != proposed) throw std::runtime_error("Neighborhood score control disagrees");
+        check_cache(graph);
+    }
     std::cout << "1024 five-vertex initializations, 23552 flips and " << paired
-              << " paired moves cross-checked" << std::endl;
+              << " paired moves and 1024 neighborhood replacements cross-checked" << std::endl;
 }
 
 int main(int argc, char** argv) {
     try {
         if (argc == 2 && std::string(argv[1]) == "check") {
             self_test();
+        } else if (argc == 6 && std::string(argv[1]) == "neighborhood") {
+            neighborhood_search(argv[5], std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]));
         } else if (argc == 7 || argc == 8) {
             search(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]),
                    argv[5], argv[6], argc == 8 ? argv[7] : "");
