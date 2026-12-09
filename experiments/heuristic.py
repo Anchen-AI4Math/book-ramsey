@@ -192,9 +192,14 @@ def run_search(exe, output, available, cases, smoke, seed_path):
             args = [str(exe), str(ORDER), str(seed), str(steps), str(max_seconds), mode, start]
             if start == "published":
                 args.append(str(seed_path))
-            with subprocess.Popen(args, text=True, stdout=subprocess.PIPE) as child:
-                last = None
-                for line in child.stdout:
+            native_log = output / f"seed-{seed}.jsonl"
+            error_log = output / f"seed-{seed}.stderr"
+            with native_log.open("wb") as stdout, error_log.open("wb") as stderr:
+                child = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=stdout,
+                                       stderr=stderr, timeout=max_seconds + 10)
+            last = None
+            with native_log.open(encoding="utf-8") as stdout:
+                for line in stdout:
                     last = json.loads(line)
                     graph = last.pop("graph", None)
                     trace.write(json.dumps({**config, **last}) + "\n")
@@ -204,10 +209,15 @@ def run_search(exe, output, available, cases, smoke, seed_path):
                         best = score
                         summary = save_best(output, graph, score, dict(config, step=last["step"]))
                         print(json.dumps({"new_best": summary}), flush=True)
-                if child.wait() != 0 or not last or last["event"] != "end":
-                    raise RuntimeError(f"Native search did not complete: {config}")
+            if child.returncode != 0 or not last or last["event"] != "end":
+                error = error_log.read_text(encoding="utf-8", errors="replace").strip()
+                raise RuntimeError(
+                    f"Native search did not complete: {config}, exit={child.returncode} "
+                    f"(0x{child.returncode & 0xffffffff:08x}), stderr={error!r}"
+                )
             print(json.dumps({**config, **last}), flush=True)
-            report("search", index, len(cases), violated_spines=best[0], excess_pages=best[1])
+            report("search", index, len(cases), best_violated_spines=best[0],
+                   best_excess_pages=best[1])
             if last["reason"] in {"found", "memory"}:
                 break
     if best is None:
@@ -241,8 +251,8 @@ def run(smoke=False):
         graph = json.loads((output / "best.json").read_text(encoding="utf-8"))
         result = evaluate(graph)
         print(json.dumps({"best_graph": graph, "verification": result}), flush=True)
-        report("recheck", 1, 1, violated_spines=result["violated_spines"],
-               excess_pages=result["excess_pages"], red_max=result["red_max"],
+        report("recheck", 1, 1, best_violated_spines=result["violated_spines"],
+               best_excess_pages=result["excess_pages"], red_max=result["red_max"],
                blue_max=result["blue_max"])
 
 
