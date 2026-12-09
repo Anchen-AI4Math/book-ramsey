@@ -58,7 +58,7 @@ def platform_paths():
     return [base/subdir, *sorted((base/".lake/packages").glob("*/.lake/build/lib/lean"))]
 
 
-def run():
+def run_proof(modules, namespace, theorems, artifact_name, label_examples=()):
     caps = restrict(2100,1450)
     print("local resources", caps, flush=True)
     env = os.environ.copy()
@@ -67,20 +67,22 @@ def run():
     counts = small_controls()
     print("::orx:: "+json.dumps(dict(phase="controls",step=1,of=1,m=dict(blue_spines=counts))),flush=True)
     libs=platform_paths()
-    out=ARCHIVE/"eight-cycle-platform-pages"/os.environ["ORX_RUN_ID"]
+    out=ARCHIVE/artifact_name/os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True,exist_ok=False)
     lean=Path.home()/".elan/toolchains/leanprover--lean4---v4.33.1/bin/lean.exe"
     with tempfile.TemporaryDirectory() as td:
         work=Path(td)
-        src=ROOT/"verification/lean/EightCyclePages.lean"
-        shutil.copyfile(src, out/src.name)
-        shutil.copyfile(src, work/src.name)
+        for module in modules:
+            src=ROOT/"verification/lean"/(module+".lean")
+            shutil.copyfile(src, out/src.name)
+            shutil.copyfile(src, work/src.name)
         check=work/"Inspect.lean"
-        check.write_text("module\nimport EightCyclePages\n"+"".join(
-            f"#print axioms LeapsInBounds.Proofs.EightCyclePages.{t}\n" for t in THEOREMS),encoding="utf8")
+        check.write_text(f"module\nimport {modules[-1]}\nopen {namespace}\n"+"".join(
+            f"#print axioms {namespace}.{t}\n" for t in theorems)+"\n".join(label_examples)+"\n",encoding="utf8")
         shutil.copyfile(check, out/check.name)
         env.update(LEAN_PATH=os.pathsep.join(map(str,[work,*libs])),LEAN_NUM_THREADS="1")
-        for step,name in enumerate(["EightCyclePages","Inspect"],1):
+        stages = [*modules, "Inspect"]
+        for step,name in enumerate(stages,1):
             check_pressure()
             log=out/(name+".log")
             with log.open("wb") as stream, subprocess.Popen(
@@ -98,12 +100,19 @@ def run():
                         proc.kill()
                 if proc.wait():
                     raise RuntimeError(f"{name}: {log.read_bytes()[:1000]!r}")
-            print("::orx:: "+json.dumps(dict(phase="kernel",step=step,of=2)),flush=True)
+            print("::orx:: "+json.dumps(dict(phase="kernel",step=step,of=len(stages))),flush=True)
         audit=(out/"Inspect.log").read_text(encoding="utf8")
-        if not all(name in audit for name in THEOREMS) or any(x in audit for x in ["sorryAx","Lean.ofReduceBool"]):
+        if not all(f"{namespace}.{name}'" in audit for name in theorems) or any(x in audit for x in ["sorryAx","Lean.ofReduceBool"]):
             raise ValueError("Independent axiom audit failed")
-        shutil.copyfile(work/"EightCyclePages.olean",out/"EightCyclePages.olean")
+        for module in modules:
+            shutil.copyfile(work/(module+".olean"),out/(module+".olean"))
     (out/"report.json").write_text(json.dumps(dict(resources=caps, platform=PINS,
-        checked_blue_spines=counts,independently_imported=THEOREMS),indent=2),encoding="utf8")
-    print("::orx:: "+json.dumps(dict(phase="kernel",step=2,of=2,m=dict(kernel_theorems=len(THEOREMS)))),flush=True)
+        checked_blue_spines=counts,independently_imported=theorems,label_examples=list(label_examples)),indent=2),encoding="utf8")
+    print("::orx:: "+json.dumps(dict(phase="kernel",step=len(stages),of=len(stages),
+        m=dict(kernel_theorems=len(theorems),label_controls=len(label_examples)))),flush=True)
+
+
+def run():
+    run_proof(["EightCyclePages"], "LeapsInBounds.Proofs.EightCyclePages", THEOREMS,
+              "eight-cycle-platform-pages")
 
