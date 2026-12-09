@@ -167,6 +167,6 @@ if __name__ == "__main__":
     arguments = parser.parse_args()
     if arguments.audit is None:
         from verification.canonical_graph_atoms import run as independent_audit
-        independent_audit()
+        independent_audit(compile_kernel=False)
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))

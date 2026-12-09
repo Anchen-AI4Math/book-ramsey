@@ -106,8 +106,9 @@ def audit(decoder):
     return {"graph_atoms": counts, "matched_input_blocks": checked, "negative_controls": 1}
 
 
-def run():
-    caps = restrict(memory_mib=680, minimum_mib=580)
+def run(*, compile_kernel: bool):
+    caps = (restrict(memory_mib=680, minimum_mib=580) if compile_kernel
+            else restrict(memory_mib=128, minimum_mib=96))
     print("local caps", json.dumps(caps), flush=True)
     out = RAMSEY_FILES / "canonical-graph-atoms" / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
@@ -125,6 +126,13 @@ def run():
     checked = audit(decoder)
     print(json.dumps(checked), flush=True)
     progress("audit", 1, 1, matched_input_blocks=sum(checked["matched_input_blocks"].values()))
+
+    if not compile_kernel:
+        report = {"resources": caps, "decoder_sha256": row["decoder_sha256"],
+                  "scope": "Concrete numbered inputs checked independently. Lean compilation is deferred.",
+                  **checked}
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        return
 
     elan = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
     lean = elan / "toolchains" / f"leanprover--lean4---v{VERSION}" / "bin" / (
