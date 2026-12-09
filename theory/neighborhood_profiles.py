@@ -1,14 +1,14 @@
-"""Prune rooted 25-vertex colorings with red degree 12.
+"""Prune 25-vertex colorings rooted at a vertex of maximum red degree D.
 
 Each red neighbor of the root has at most two red neighbors inside S. Hence
 the red graph on S is a disjoint union of paths (including singletons) and
 cycles of length >=3, uniquely determined by the component multiset.
 
 For each outside vertex, an attachment mask records its red adjacencies to S.
-Every feasible extension uses twelve masks, with repetitions allowed. Each
+Every feasible extension uses 24-D masks, with repetitions allowed. Each
 row in the LP bounds total charges incurred by those masks at a vertex/edge
 in S. Rows with equal local descriptors are summed. Positive integer weights
-separating every individual mask exclude every multiset of twelve.
+separating every individual mask exclude every multiset of that size.
 """
 from itertools import combinations
 from pathlib import Path
@@ -30,7 +30,7 @@ def profiles(d, start=0):
 
 
 def adjacency(profile):
-    neighbors = [0]*12
+    neighbors = [0]*sum(s for s,_ in profile)
     start = 0
     for size, kind in profile:
         edges = [(u,u+1) for u in range(start,start+size-1)]
@@ -47,24 +47,28 @@ def check(profile, masks, red, bit_counts):
     import numpy as np
     from scipy.optimize import linprog
 
-    full = (1<<12)-1
     nbr = adjacency(profile)
+    d = len(nbr)
+    t = 24-d
+    full = (1<<d)-1
     degree = [v.bit_count() for v in nbr]
     e = sum(degree)//2
     triangles = sum((k,t)==(3,'C') for k,t in profile)
-    # At d=12 the 12 external vertices contribute at least 12(2e-10).
-    # The weighted capacity of S is 17e-30-3i-3t.
-    gap = 7*e-90+3*degree.count(0)+3*triangles
+    from math import comb
+    capacity=(3*d-19)*e+3*d+(11-d)*comb(d,2)-3*degree.count(0)-3*triangles
+    gap=t*(2*e-10)-capacity
     if gap>0:
         return dict(reason='hand',gap=gap)
-    # The blue root--outside spine forces >=2 red neighbors among the
-    # eleven other outside vertices. Total red degree is at most 12.
-    valid = bit_counts[masks] <= 10
+    red_size=bit_counts[masks]
+    blue_size=d-red_size
+    # On the blue root--outside spine, at most nine of the other t-1
+    # outside vertices can be blue neighbors of the outside endpoint.
+    valid = red_size <= d-(t-10)
     groups = {}
 
     def add(key,cap,charge):
         if key not in groups:
-            groups[key]=[0,np.zeros(len(masks),dtype=np.int16)]
+            groups[key]=[0,np.zeros(len(masks),dtype=np.int32)]
         groups[key][0]+=cap
         groups[key][1]+=charge
 
@@ -75,13 +79,14 @@ def check(profile, masks, red, bit_counts):
         for j in range(size):
             pos = min(j,size-1-j) if kind=='P' else 0
             component.append(f'{kind}{size}.{pos}')
-    for u in range(12):
+    internal_charge=np.zeros(len(masks),dtype=np.int32)
+    for u in range(d):
         # Root and its internal red neighbors already use these degree slots.
-        add(f'd-{component[u]}',11-degree[u],red[u])
+        add(f'd-{component[u]}',d-1-degree[u],red[u])
         # Blue spine from the outside vertex to u must already pass inside S.
         potential = full ^ ((1<<u) | nbr[u])
         valid &= red[u] | (bit_counts[(~masks)&potential] <= 9)
-    for u,v in combinations(range(12),2):
+    for u,v in combinations(range(d),2):
         edge = (nbr[u]>>v)&1
         if edge:
             # The root itself is also a red page.
@@ -95,13 +100,35 @@ def check(profile, masks, red, bit_counts):
             return dict(reason='internal',edge=[u,v],cap=cap)
         if cap==0:
             valid &= ~charge
+        internal_charge+=charge
         a,b=sorted((component[u],component[v]))
         add(f'e{edge}-{a}-{b}-{cap}',cap,charge)
     if not valid.any():
         return dict(reason='no_mask')
+    # Let J be the red graph on T. For z in T let j be its degree in J,
+    # and b the size of its blue mask in S. Summed monochromatic page
+    # incidences for spines in T and pages in S equal
+    # sum_z (d/2-b)*j + sum_{s in S} binom(blue_degree_into_T(s),2).
+    # For the latter term apply binom(y,2) >= a*y-binom(a+1,2).
+    max_j_term=np.zeros(len(masks),dtype=np.int32)
+    min_j_term=np.zeros(len(masks),dtype=np.int32)
+    for r in range(d-(t-10)+1):
+        b=d-r
+        js=range(t-10,d-r+1)
+        max_j_term[red_size==r]=max(j*(3*(t-1-j)+2*b-6-d) for j in js)
+        min_j_term[red_size==r]=min(j*(d-2*b) for j in js)
+    for a in range(t):
+        intercept=2*d*comb(a+1,2)
+        # 3M(J) = 3*C(t,3) - 3/2 sum j(t-1-j). Blue T-spines
+        # already have the root as one page and can use at most eight more.
+        add(f'T@{a}',16*comb(t,2)-6*comb(t,3)+intercept,
+            2*a*blue_size-max_j_term)
+        # Each monochromatic crossing triangle gives exactly two pages
+        # on crossing spines. The total cross budget is 9dt-7*red_edges.
+        add(f'cross@{a}',9*d*t+intercept,
+            2*internal_charge+min_j_term+2*a*blue_size+7*red_size)
     keys=sorted(groups)
-    # A multiset of 12 actual masks would have average score <=0 in each row.
-    costs=np.stack([12*groups[k][1][valid]-groups[k][0] for k in keys],axis=1)
+    costs=np.stack([t*groups[k][1][valid]-groups[k][0] for k in keys],axis=1)
     costs=np.unique(costs,axis=0)
     # Solve a small relaxation on selected cost vectors. Each positive claim
     # is then tested on ALL distinct vectors with integer arithmetic.
@@ -135,20 +162,24 @@ def main():
         os.environ[key]='1'
     import numpy as np
     from collections import Counter
-    masks=np.arange(1<<12)
-    red=[((masks>>u)&1).astype(bool) for u in range(12)]
-    counts=np.array([int(x).bit_count() for x in masks])
-    todo=list(profiles(12))
     start=time.monotonic()
-    output={}
-    for profile in todo:
-        if time.monotonic()-start>240:
-            break
-        key=' '.join(f'{t}{s}' for s,t in profile)
-        output[key]=check(profile,masks,red,counts)
-    summary=Counter(r['reason'] for r in output.values())
-    print(json.dumps(dict(n=25,degree=12,profile_total=len(todo),examined=len(output),
-                          counts=summary)),flush=True)
-    Path('degree12-profiles.json').write_text(json.dumps(output),encoding='utf-8')
-    print('::orx:: '+json.dumps(dict(phase='profiles',step=len(output),of=len(todo),
-          m={'profiles_examined':len(output),'profiles_left':len(todo)-len(output)+summary['open']})),flush=True)
+    remaining=examined=0
+    for d in (9,10,11):
+        masks=np.arange(1<<d)
+        red=[((masks>>u)&1).astype(bool) for u in range(d)]
+        counts=np.array([int(x).bit_count() for x in masks])
+        todo=list(profiles(d))
+        output={}
+        for profile in todo:
+            if time.monotonic()-start>240:
+                break
+            key=' '.join(f'{t}{s}' for s,t in profile)
+            output[key]=check(profile,masks,red,counts)
+        summary=Counter(r['reason'] for r in output.values())
+        print(json.dumps(dict(n=25,degree=d,profile_total=len(todo),examined=len(output),
+                              counts=summary)),flush=True)
+        Path(f'degree{d}-profiles.json').write_text(json.dumps(output),encoding='utf-8')
+        remaining+=len(todo)-len(output)+summary['open']
+        examined+=len(output)
+    print('::orx:: '+json.dumps(dict(phase='profiles',step=3,of=3,
+          m={'profiles_examined':examined,'profiles_left':remaining})),flush=True)
