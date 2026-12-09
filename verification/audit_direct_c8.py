@@ -174,7 +174,8 @@ def progress(phase, step, of, **metrics):
 def run():
     if not __debug__:
         raise RuntimeError("The audit requires enabled Python assertions")
-    limits = restrict(1120, 650, concurrent_jobs=2)
+    # The board reserves a single local slot when the dual-job share is too small.
+    limits = restrict(1120, 650, concurrent_jobs=1)
     archive = RAMSEY_FILES/"direct-book-only-c8"/PRODUCER/"profile-02"
     out = RAMSEY_FILES/"direct-c8-independent"/os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
