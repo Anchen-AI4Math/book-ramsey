@@ -12,7 +12,7 @@ namespace LeapsInBounds.BookRamsey.Certificate
 
 /-- A graph-side encoder can establish satisfaction one clause at a time. -/
 theorem sat_iff_clauses (f : CNF Nat) (a : Nat → Bool) :
-    f.Sat a ↔ ∀ c ∈ f.clauses, c.Sat a :=
+    f.Sat a ↔ ∀ c ∈ f.clauses, CNF.Clause.eval a c = true :=
   Array.all_eq_true_iff_forall_mem
 
 /-- The encoder may choose a labelling and any auxiliary Boolean values. -/
@@ -20,7 +20,10 @@ theorem excludes_of_lrat {P : Prop} {f : CNF Nat} {p : Array LRAT.IntAction}
     (encode : P → ∃ a, f.Sat a) (checked : LRAT.check p f = true) : ¬ P := by
   intro h
   obtain ⟨a, ha⟩ := encode h
-  exact (CNF.unsat_iff_not_sat.mp (LRAT.check_sound p f checked)) a ha
+  have htrue : f.eval a = true := ha
+  have hfalse : f.eval a = false := LRAT.check_sound p f checked a
+  rw [hfalse] at htrue
+  contradiction
 
 /-- Each member of a covering family has its own formula and LRAT proof. -/
 theorem excludes_cover {I : Type u} {P : Prop}
@@ -29,7 +32,8 @@ theorem excludes_cover {I : Type u} {P : Prop}
     (checked : ∀ i, LRAT.check (proof i) (formula i) = true) : ¬ P := by
   intro h
   obtain ⟨i, a, ha⟩ := encode h
-  exact (CNF.unsat_iff_not_sat.mp (LRAT.check_sound _ _ (checked i))) a ha
+  exact excludes_of_lrat (P := (formula i).Sat a)
+    (fun hsat => ⟨a, hsat⟩) (checked i) ha
 
 /-- Endpoints in the order of the six independently replayed leaves. -/
 @[expose] def degreeTenInterval : Fin 6 → Nat × Nat
@@ -69,7 +73,7 @@ theorem excludes_degreeTen {Graph : Type u} (feasible : Graph → Prop)
     (proof : Fin 6 → Array LRAT.IntAction)
     (bounds : ∀ g, feasible g → 1 ≤ count g ∧ count g ≤ 25)
     (encode : ∀ g, feasible g → ∀ i, InDegreeTenInterval i (count g) →
-      ∃ a, ∀ c ∈ (formula i).clauses, c.Sat a)
+      ∃ a, ∀ c ∈ (formula i).clauses, CNF.Clause.eval a c = true)
     (checked : ∀ i, LRAT.check (proof i) (formula i) = true) :
     ∀ g, ¬ feasible g := by
   intro g

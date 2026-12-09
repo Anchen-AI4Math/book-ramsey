@@ -1,6 +1,6 @@
 # Importing the Ramsey CNF certificate lemmas
 
-`BookRamseyCertificate.lean` uses Lean 4.36.0 and its standard library. Import
+`BookRamseyCertificate.lean` uses the platform's Lean 4.33.1 and its standard library. Import
 `BookRamseyCertificate` and open `LeapsInBounds.BookRamsey.Certificate`.
 
 - `sat_iff_clauses` accepts proofs for individual clauses under one assignment.
@@ -17,13 +17,14 @@
 
 The imported control module proves the standard checker accepts two opposing
 unit clauses and rejects the same certificate on a satisfiable formula. It
-also proves rejection when the conflicting hint is omitted. The three Boolean
+also proves rejection of a one-hint empty-clause claim on the four possible
+binary clauses over two variables, where no initial unit exists. The three Boolean
 equalities use kernel reduction. The degree-ten assembly is conditional on the
 six assertions about the actual archived files and the graph-to-formula proof.
 The existing native replay receipts identify the concrete inputs and outputs.
 
 From an empty directory containing both Lean source files, use the following
-commands with the Lean 4.36.0 toolchain on the executable path and this
+commands with the Lean 4.33.1 toolchain on the executable path and this
 directory on `LEAN_PATH`.
 
 ```shell

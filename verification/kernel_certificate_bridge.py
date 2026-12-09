@@ -8,14 +8,15 @@ import shutil
 
 from baseline import baseline
 from exact.local_driver import restrict
-from verification.lean_lrat_ranges import RAMSEY_FILES, VERSION, default_lean, execute, sha
+from verification.lean_lrat_ranges import RAMSEY_FILES, execute, sha
 
 
 MODULES = ("BookRamseyCertificate", "BookRamseyCertificateChecks")
+VERSION = "4.33.1"
 THEOREMS = {
     "sat_iff_clauses", "excludes_of_lrat", "excludes_cover",
     "degreeTen_partition", "excludes_degreeTen", "opposite_checked",
-    "compatible_rejected", "missing_hint_rejected", "opposite_has_no_assignment",
+    "compatible_rejected", "nonunit_hint_rejected", "opposite_has_no_assignment",
     "count_twelve", "count_thirteen",
 }
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
@@ -41,7 +42,9 @@ def run():
     print("local caps", json.dumps(limits), flush=True)
     baseline_record = baseline()
     print("1024 five-vertex colorings and K11,11", baseline_record, flush=True)
-    lean = default_lean()
+    elan = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
+    bin_dir = elan / "toolchains" / ("leanprover--lean4---v" + VERSION) / "bin"
+    lean = bin_dir / ("lean.exe" if os.name == "nt" else "lean")
     checker = lean.with_name("leanchecker" + lean.suffix)
     env = dict(os.environ, LEAN_PATH=str(out), LEAN_NUM_THREADS="1")
     env["PATH"] = str(lean.parent) + os.pathsep + env.get("PATH", "")
