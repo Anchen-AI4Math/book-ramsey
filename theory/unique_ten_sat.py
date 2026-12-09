@@ -14,13 +14,16 @@ from exact.general import complete_fixed_edges, edge_id, instance, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
-from theory.three_low_sat import (CONFLICTS, PROOF_LIMIT, SECONDS, SEED, controls, digest,
+from theory.three_low_sat import (CONFLICTS, SECONDS, SEED, controls, digest,
                                   interval, proof_control, run_binary_lrat, solver_path)
 from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
 HISTOGRAM = [0, 0, 22, 3]
+TARGET_INDEX = 2
+ORIGINAL_CNF = "5ce347f695578043c6ae4b72edfb063162eb3e74c23608246cb026c24519607b"
+PROOF_LIMIT = 64 << 20
 
 
 def root_instance(profile):
@@ -108,7 +111,7 @@ def audit(folder):
 
 
 def run():
-    limits = restrict(memory_mib=512, minimum_mib=160)
+    limits = restrict(memory_mib=512, minimum_mib=300)
     print(json.dumps(limits), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}', flush=True)
     print("Baseline:", json.dumps(baseline()), flush=True)
@@ -116,14 +119,16 @@ def run():
     profiles = json.loads(SPEC.read_text())
     if len(profiles) != 8 or len({p["profile"] for p in profiles}) != 8:
         raise ValueError("The degree-ten neighborhood catalogue must contain eight unique profiles")
-    conflicts = min(CONFLICTS, 500 * limits["memory_limit_mib"])
+    scheduled = [(TARGET_INDEX, profiles[TARGET_INDEX - 1])]
+    conflicts = CONFLICTS
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
            / "three-degree-ten-sat" / os.environ["ORX_RUN_ID"])
     out.mkdir(parents=True)
     if shutil.disk_usage(out).free < 512 << 20:
         raise RuntimeError("Insufficient disk space for the eight local proofs")
     (out / SPEC.name).write_bytes(SPEC.read_bytes())
-    metadata = dict(histogram=HISTOGRAM, root_profiles=8, root_profile_sha256=digest(SPEC),
+    metadata = dict(histogram=HISTOGRAM, root_profiles=8, scheduled_profiles=[TARGET_INDEX],
+                    root_profile_sha256=digest(SPEC), original_cnf_sha256=ORIGINAL_CNF,
                     solver_version=subprocess.check_output([str(solver), "--version"], text=True).strip(),
                     solver_sha256=digest(solver), seed=SEED, controls=controls(), promotion_controls=promotion_control(),
                     proof_control=proof_control(solver), per_profile_conflicts=conflicts,
@@ -132,7 +137,7 @@ def run():
     print('::orx:: {"phase":"verify","step":1,"of":1}', flush=True)
     totals = Counter()
     records = []
-    for index, profile in enumerate(profiles, 1):
+    for step, (index, profile) in enumerate(scheduled, 1):
         if free_bytes() < RESERVE:
             break
         folder = out / f"profile-{index:02d}"
@@ -142,6 +147,8 @@ def run():
         formula.write(cnf)
         record = dict(index=index, profile=profile["profile"], cnf_sha256=digest(cnf),
                       variables=formula.variables, clauses=len(formula.clauses))
+        if record["cnf_sha256"] != ORIGINAL_CNF:
+            raise ValueError("The rerun CNF differs from the original")
         del formula
         record.update(run_binary_lrat(folder, solver, conflicts, PROOF_LIMIT, SECONDS))
         if record["status"] == "SAT":
@@ -152,7 +159,7 @@ def run():
         print(json.dumps({key: record[key] for key in
                           ("index", "profile", "status", "stop_reason", "proof_bytes", "elapsed_seconds")}
                          | {"lrat_replay": record.get("lrat")}), flush=True)
-        print("::orx:: " + json.dumps(dict(phase="completion", step=index, of=8,
+        print("::orx:: " + json.dumps(dict(phase="completion", step=step, of=len(scheduled),
                                           m=dict(certified_unsat=totals["UNSAT"],
                                                  found_witness=totals["SAT"]))), flush=True)
         if record["status"] == "SAT":
@@ -160,7 +167,7 @@ def run():
     result = dict(metadata, profiles=records, counts=dict(totals),
                   histogram_excluded=totals["UNSAT"] == 8)
     (out / "manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(json.dumps(dict(counts=totals, unvisited=8-len(records), output=str(out))), flush=True)
+    print(json.dumps(dict(counts=totals, unvisited=len(scheduled)-len(records), output=str(out))), flush=True)
 
 
 if __name__ == "__main__":
