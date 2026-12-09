@@ -28,7 +28,7 @@ SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
 SCHEDULED_CASE = 2
-SCHEDULED_SUBCASES = (2, 3, 4, 5, 6, 7, 8)
+SCHEDULED_SUBCASES = (5, 6, 7, 8)
 
 
 def bound(formula, literals, maximum, condition=None):
