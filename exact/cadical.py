@@ -39,11 +39,10 @@ def digest(path):
     return result.hexdigest()
 
 
-def solve(directory, solver, n, red, blue, seed, conflicts, seconds):
+def solve_formula(directory, solver, formula, seed, conflicts, seconds, check_proof=True):
     directory.mkdir(parents=True, exist_ok=True)
     if any(directory.iterdir()):
         raise FileExistsError(f"Choose a fresh solve directory: {directory}")
-    formula, edges = instance(n, red, blue)
     cnf = directory / "general.cnf"
     trace = directory / "trace.lrat"
     solution = directory / "solution.txt"
@@ -53,6 +52,9 @@ def solve(directory, solver, n, red, blue, seed, conflicts, seconds):
             f"--seed={seed}", "-c", str(conflicts), "-w", str(solution), str(cnf), str(trace)]
     start = time.monotonic()
     stop, available_min = None, free_bytes()
+    if available_min < RESERVE:
+        raise RuntimeError("Insufficient available physical memory to launch CaDiCaL")
+    inherited_cpus = getattr(os, "process_cpu_count", os.cpu_count)()
     with log.open("wb") as output:
         child = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
         try:
@@ -87,11 +89,10 @@ def solve(directory, solver, n, red, blue, seed, conflicts, seconds):
         match = re.match(r"^c\s*(conflicts|decisions|propagations|restarts):\s*([\d,]+)", line)
         if match:
             stats[match[1]] = int(match[2].replace(",", ""))
+    values = None
     manifest = {
-        "n": n, "red": red, "blue": blue, "edge_variables": len(edges),
         "variables": formula.variables, "clauses": len(formula.clauses),
-        "lex": "all pair transpositions", "degree_cut": 12 if n >= 23 and (red, blue) == (3, 10) else None,
-        "seed": seed, "command": args,
+        "seed": seed, "command": args, "inherited_logical_cpus": inherited_cpus,
         "conflict_limit": conflicts, "seconds_limit": seconds, "elapsed_seconds": round(elapsed, 3),
         "minimum_observed_available_mib": available_min // (1 << 20), "exit_code": code,
         "solver_version": subprocess.check_output([solver, "--version"], text=True).strip(),
@@ -108,24 +109,36 @@ def solve(directory, solver, n, red, blue, seed, conflicts, seconds):
         if any(-lit in values for lit in values) or not all(
                 any(lit in values for lit in clause) for clause in formula.clauses):
             raise ValueError("Returned assignment does not satisfy the complete input CNF")
-        graph = {"n": n, "red_edges": [list(e) for i, e in enumerate(edges, 1) if i in values]}
-        if triangle_score(graph, red, blue) != (0, 0):
-            raise ValueError("Decoded edge coloring fails independent triangle enumeration")
-        write_json(directory / "witness.json", graph)
-        manifest.update(status="SAT", witness_sha256=digest(directory / "witness.json"))
+        manifest["status"] = "SAT"
     elif code == 20 and "s UNSATISFIABLE" in statuses:
         del formula
         manifest["status"] = "UNSAT"
         manifest["certified_unsat"] = 0
-        try:
-            manifest["replay"] = replay(cnf, trace)
-            manifest["certified_unsat"] = 1
-        except ValueError as error:
-            manifest["replay_issue"] = str(error)
+        if check_proof:
+            try:
+                manifest["replay"] = replay(cnf, trace)
+                manifest["certified_unsat"] = 1
+            except ValueError as error:
+                manifest["replay_issue"] = str(error)
     else:
         raise RuntimeError(f"CaDiCaL exited with {code}: {lines[-8:]}")
     if trace.is_file():
         manifest.update(trace_bytes=trace.stat().st_size, trace_sha256=digest(trace))
+    return manifest, values
+
+
+def solve(directory, solver, n, red, blue, seed, conflicts, seconds):
+    formula, edges = instance(n, red, blue)
+    manifest, values = solve_formula(directory, solver, formula, seed, conflicts, seconds)
+    manifest.update(n=n, red=red, blue=blue, edge_variables=len(edges),
+                    lex="all pair transpositions",
+                    degree_cut=12 if n >= 23 and (red, blue) == (3, 10) else None)
+    if values is not None:
+        graph = {"n": n, "red_edges": [list(e) for i, e in enumerate(edges, 1) if i in values]}
+        if triangle_score(graph, red, blue) != (0, 0):
+            raise ValueError("Decoded edge coloring fails independent triangle enumeration")
+        write_json(directory / "witness.json", graph)
+        manifest["witness_sha256"] = digest(directory / "witness.json")
     write_json(directory / "result.json", manifest)
     return manifest
 

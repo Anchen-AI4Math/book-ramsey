@@ -46,3 +46,19 @@ For each transposition u<v, compare their two adjacency rows, omitting columns u
 The 25-point instance also uses the 12 red-degree bound. Suppose a root has 13 red neighbours and select 13 of them to form H. Each vertex of H has degree at most 2 by the root spine. Write e for the number of edges, i for isolated vertices and t for triangles of H. Within these 13 vertices and the root, a red edge has total remaining red capacity summed over all such edges equal to e−3t. A nonedge uv has remaining blue capacity d(u)+d(v)−|N(u)∩N(v)|−2. Summing over nonedges gives 18e−117−3i+3t, using Σd²=6e−26+2i and Σ over nonedges of |N(u)∩N(v)|=2e−13+i−3t. The red capacity counted twice plus blue capacity is at most 20e−117.
 
 For an outside vertex let B be the set of its b blue neighbours in H and h the number of edges inside B. The red pages (weight 2) and blue pages (weight 1) it contributes have total weight 2e−2Σ_{u∈B}d(u)+h+b(b−1)/2 ≥ 2e−10. On at least 23 vertices one can choose 9 outside vertices distinct from the root. Their weight exceeds the capacity by at least 27−2e ≥ 1, since e ≤ 13. This proves the bound. The option `--no-degree-cut` generates the original book constraints without this lemma. The proof is due to the theory lane, commit 879b0d1.
+
+## Fixed-label repair
+
+An edge flip is one change of the unordered edge's color relative to the supplied 25-vertex JSON. Radius r includes every subset of at most r flips among the 300 edges. The solver keeps the center's labelling and uses no row-order constraints.
+
+```sh
+python -m exact.repair --self-test
+python -m exact.repair exact/seeds/min-spines.json --out repairs --radii 4 8 12 16 --seconds 90 --min-red-degree 7 --max-red-degree 10
+python -m exact.repair_audit repairs/radius-4
+```
+
+The last command applies to a directory reporting a complete UNSAT exclusion. The formula uses a sequential upper bound on the number of flips. Every other clause in a certified instance forbids one actual red or blue book specified by its spine and distinct page vertices. Its literal is positive if the corresponding edge already has the book color at the center, negative otherwise. Thus every feasible graph inside the ball satisfies every input clause.
+
+Initially the solver includes books that already occur in the center or can be formed by one change. When a model still has a book, its explicit book gives another valid clause. The probes may use lower and upper red-degree bounds. Before issuing a local exclusion, the solver discards those assumptions, reruns CaDiCaL on the book clauses and the radius bound alone, and replays the LRAT proof. The independent input checker reconstructs every clause from the center, radius and book lists. A feasible outcome is checked by counting every monochromatic triangle in the complete graph.
+
+The two bundled centers come from heuristic run bb8e50b4-71e8-48ea-84d4-1c63b114d4b3. The recorded seed hashes and limit settings are included with the solver output. The small control enumerates all 1,024 five-vertex graphs. Its all-red starting graph requires exactly five flips to avoid triangles in both colors. Both its radius-four exclusion and its radius-five witness are reproduced by the repair solver.
