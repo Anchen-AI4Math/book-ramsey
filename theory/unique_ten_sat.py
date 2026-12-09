@@ -1,4 +1,4 @@
-"""Proof-producing SAT for the 25-vertex degree histogram (0, 0, 22, 3)."""
+"""Proof-producing SAT for the 25-vertex degree histogram (0, 0, 20, 5)."""
 
 from collections import Counter
 from itertools import combinations
@@ -20,10 +20,38 @@ from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
-HISTOGRAM = [0, 0, 22, 3]
+HISTOGRAM = [0, 0, 20, 5]
 
 
-def root_instance(profile):
+def root_permutations(profile):
+    """Generate reversals, rotations, and exchanges within the fixed neighborhood."""
+    parts = []
+    start = 1
+    for component in profile["profile"].split():
+        size = int(component[1:])
+        vertices = list(range(start, start + size))
+        parts.append((component, vertices))
+        start += size
+    if start != 11:
+        raise ValueError("A root permutation must act on ten neighbors")
+
+    def relabel(pairs):
+        permutation = list(range(25))
+        for u, v in pairs:
+            permutation[u] = v
+        return permutation
+
+    for component, vertices in parts:
+        if len(vertices) > 1:
+            yield relabel(zip(vertices, reversed(vertices)))
+        if component.startswith("C"):
+            yield relabel(zip(vertices, vertices[1:] + vertices[:1]))
+    for (name, first), (other, second) in zip(parts, parts[1:]):
+        if name == other:
+            yield relabel([*zip(first, second), *zip(second, first)])
+
+
+def root_instance(profile, *, degree_tens=HISTOGRAM[3], root_symmetry=False):
     """Fix the root and its induced red neighborhood, then complete all other edges."""
     formula, edges = instance(25, 3, 10, lex=False, degree_cut=False)
     ids = {edge: i for i, edge in enumerate(edges, 1)}
@@ -42,7 +70,7 @@ def root_instance(profile):
         neighbors = [edge_id(ids, u, v) for v in range(25) if v != u]
         # The negated promotion bit raises the permitted red degree from 9 to 10.
         interval(formula, [*neighbors, -promoted], 10, 10)
-    interval(formula, degree_ten, 2, 2)
+    interval(formula, degree_ten, degree_tens - 1, degree_tens - 1)
 
     # Each red K4 would have degree sum at most 12 + 21. The given
     # histogram forces a sum of at least 36. The listed roots are triangle-free.
@@ -55,6 +83,17 @@ def root_instance(profile):
     for u, v in combinations(range(11, 25), 2):
         lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
                          for w in range(1, 25) if w not in (u, v)])
+    if root_symmetry:
+        for permutation in root_permutations(profile):
+            if any(fixed.get(tuple(sorted((permutation[u], permutation[v])))) != color
+                   for (u, v), color in fixed.items()):
+                raise ValueError("A root permutation moves a fixed color")
+            comparison = []
+            for u, v in edges:
+                image = edge_id(ids, permutation[u], permutation[v])
+                if (u, v) not in fixed and image != ids[u, v]:
+                    comparison.append((ids[u, v], image))
+            lex_ge(formula, comparison)
     return formula, edges
 
 
@@ -77,21 +116,23 @@ def verify_model(folder, edges):
     graph = {"n": 25, "red_edges": red}
     degrees = [sum(u in edge for edge in red) for u in range(25)]
     result = evaluate(graph, 3, 10)
-    if degrees[0] != 10 or sorted(degrees) != [9] * 22 + [10] * 3 or len(red) != 114 or result["violated_spines"]:
+    if degrees[0] != 10 or sorted(degrees) != [9] * HISTOGRAM[2] + [10] * HISTOGRAM[3] or result["violated_spines"]:
         raise ValueError("The decoded witness fails the degree or page checks")
     (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
     return result
 
 
 def audit(folder):
-    records = json.loads((folder / "manifest.json").read_text())["profiles"]
+    manifest = json.loads((folder / "manifest.json").read_text())
+    records = manifest["profiles"]
     profiles = json.loads(SPEC.read_text())
     additions = 0
     for record in records:
         if record["status"] != "UNSAT":
             continue
         source = folder / f'profile-{record["index"]:02d}'
-        formula, _ = root_instance(profiles[record["index"] - 1])
+        formula, _ = root_instance(profiles[record["index"] - 1], degree_tens=manifest["histogram"][3],
+                                   root_symmetry=record.get("root_symmetry", False))
         with TemporaryDirectory() as temp:
             cnf = Path(temp) / "formula.cnf"
             formula.write(cnf)
@@ -118,7 +159,7 @@ def run():
         raise ValueError("The degree-ten neighborhood catalogue must contain eight unique profiles")
     conflicts = min(CONFLICTS, 500 * limits["memory_limit_mib"])
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
-           / "three-degree-ten-sat" / os.environ["ORX_RUN_ID"])
+           / "five-degree-ten-sat" / os.environ["ORX_RUN_ID"])
     out.mkdir(parents=True)
     if shutil.disk_usage(out).free < 512 << 20:
         raise RuntimeError("Insufficient disk space for the eight local proofs")
@@ -137,11 +178,11 @@ def run():
             break
         folder = out / f"profile-{index:02d}"
         folder.mkdir()
-        formula, edges = root_instance(profile)
+        formula, edges = root_instance(profile, root_symmetry=True)
         cnf = folder / "formula.cnf"
         formula.write(cnf)
         record = dict(index=index, profile=profile["profile"], cnf_sha256=digest(cnf),
-                      variables=formula.variables, clauses=len(formula.clauses))
+                      variables=formula.variables, clauses=len(formula.clauses), root_symmetry=True)
         del formula
         record.update(run_binary_lrat(folder, solver, conflicts, PROOF_LIMIT, SECONDS))
         if record["status"] == "SAT":
