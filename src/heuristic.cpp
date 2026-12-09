@@ -1,0 +1,360 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+using Mask = std::uint32_t;
+using Score = std::pair<int, int>;  // Violated spines, then excess pages.
+using Random = std::mt19937_64;
+constexpr int max_order = 27;
+constexpr int max_edges = max_order * (max_order - 1) / 2;
+
+int pick(Random& random, int size) {
+    return static_cast<int>(random() % size);
+}
+
+int count(Mask bits) {
+    return __builtin_popcount(bits);
+}
+
+struct Change {
+    int edge;
+    int pages;
+    int excess;
+};
+
+struct Flip {
+    Score score;
+    std::array<Change, 2 * max_order - 3> changes{};
+    int size = 0;
+};
+
+struct Graph {
+    int n;
+    int limits[2];  // Blue, red.
+    Mask full;
+    std::array<Mask, max_order> red{};
+    std::vector<std::pair<int, int>> edges;
+    int ids[max_order][max_order]{};
+    std::array<int, max_edges> pages{};
+    std::array<int, max_edges> excess{};
+    std::array<int, max_edges> position{};
+    std::vector<int> violations;
+    Score score{};
+
+    Graph(int order, int red_limit, int blue_limit)
+        : n(order), limits{blue_limit, red_limit}, full((Mask{1} << n) - 1) {
+        position.fill(-1);
+        for (int u = 0; u < n; ++u) {
+            for (int v = u + 1; v < n; ++v) {
+                ids[u][v] = ids[v][u] = static_cast<int>(edges.size());
+                edges.emplace_back(u, v);
+            }
+        }
+        violations.reserve(edges.size());
+    }
+
+    bool is_red(int u, int v) const { return red[u] & (Mask{1} << v); }
+
+    bool is_red(int edge) const {
+        return is_red(edges[edge].first, edges[edge].second);
+    }
+
+    void toggle(int u, int v) {
+        red[u] ^= Mask{1} << v;
+        red[v] ^= Mask{1} << u;
+    }
+
+    Mask common(int u, int v, bool color) const {
+        if (color) return red[u] & red[v];
+        return full & ~(red[u] | red[v] | (Mask{1} << u) | (Mask{1} << v));
+    }
+
+    void update(Change change) {
+        const int edge = change.edge;
+        const bool was_violated = excess[edge] > 0;
+        const bool now_violated = change.excess > 0;
+        if (!was_violated && now_violated) {
+            position[edge] = static_cast<int>(violations.size());
+            violations.push_back(edge);
+        } else if (was_violated && !now_violated) {
+            const int last = violations.back();
+            violations[position[edge]] = last;
+            position[last] = position[edge];
+            violations.pop_back();
+            position[edge] = -1;
+        }
+        pages[edge] = change.pages;
+        excess[edge] = change.excess;
+    }
+
+    void initialize() {
+        for (int edge = 0; edge < static_cast<int>(edges.size()); ++edge) {
+            const auto endpoints = edges[edge];
+            const bool color = is_red(edge);
+            const int p = count(common(endpoints.first, endpoints.second, color));
+            const int x = std::max(0, p - limits[color]);
+            update({edge, p, x});
+            score.first += x > 0;
+            score.second += x;
+        }
+    }
+
+    Flip preview(int edge) const {
+        const auto endpoints = edges[edge];
+        const int u = endpoints.first;
+        const int v = endpoints.second;
+        const bool color = is_red(edge);
+        Flip flip;
+        flip.score = score;
+        auto add = [&](int side, int p, bool new_color) {
+            const int x = std::max(0, p - limits[new_color]);
+            flip.score.first += (x > 0) - (excess[side] > 0);
+            flip.score.second += x - excess[side];
+            flip.changes[flip.size++] = {side, p, x};
+        };
+        add(edge, count(common(u, v, !color)), !color);
+        // The other sides change only in triangles with two equal-color sides.
+        for (int other_color = 0; other_color < 2; ++other_color) {
+            const int delta = color == other_color ? -1 : 1;
+            for (Mask bits = common(u, v, other_color); bits; bits &= bits - 1) {
+                const int w = __builtin_ctz(bits);
+                const int a = ids[u][w];
+                const int b = ids[v][w];
+                add(a, pages[a] + delta, other_color);
+                add(b, pages[b] + delta, other_color);
+            }
+        }
+        return flip;
+    }
+
+    void apply(int edge, const Flip& flip) {
+        toggle(edges[edge].first, edges[edge].second);
+        for (int i = 0; i < flip.size; ++i) update(flip.changes[i]);
+        score = flip.score;
+    }
+
+    bool allowed(int edge) const {
+        const auto endpoints = edges[edge];
+        return is_red(edge) ||
+               (count(red[endpoints.first]) < 13 && count(red[endpoints.second]) < 13);
+    }
+
+    int propose(Random& random) const {
+        if (pick(random, 5) == 0) return pick(random, static_cast<int>(edges.size()));
+        const int spine = violations[pick(random, static_cast<int>(violations.size()))];
+        if (pick(random, 4) == 0) return spine;
+        const auto endpoints = edges[spine];
+        const Mask candidates = common(endpoints.first, endpoints.second, is_red(spine));
+        Mask bits = candidates;
+        for (int rank = pick(random, count(candidates)); rank > 0; --rank) bits &= bits - 1;
+        return ids[pick(random, 2) ? endpoints.first : endpoints.second][__builtin_ctz(bits)];
+    }
+};
+
+// Red means two disjoint lines in the 27-line configuration of a cubic surface.
+// Types 0, 1 and 2 are indexed by {i}, {i}, and {i,j}, respectively.
+bool disjoint_lines(int a, int b) {
+    static const std::vector<int> pair_masks = [] {
+        std::vector<int> masks;
+        for (int i = 0; i < 6; ++i) {
+            for (int j = i + 1; j < 6; ++j) masks.push_back((1 << i) | (1 << j));
+        }
+        return masks;
+    }();
+    if (a > b) std::swap(a, b);
+    if (b < 12) return a / 6 == b / 6 || a % 6 == b % 6;
+    if (a < 12) return !(pair_masks[b - 12] & (1 << (a % 6)));
+    return pair_masks[a - 12] & pair_masks[b - 12];
+}
+
+Graph start(Random& random, const std::string& kind) {
+    Graph graph(26, 2, 9);
+    for (const auto& edge : graph.edges) {
+        const int u = edge.first;
+        const int v = edge.second;
+        bool red = false;
+        if (kind == "random") red = pick(random, 100) < 46;
+        if (kind == "bipartite") red = (u < 13) != (v < 13);
+        if (kind == "schlafli") red = disjoint_lines(u, v);
+        if (red && graph.allowed(graph.ids[u][v])) graph.toggle(u, v);
+    }
+    graph.initialize();
+    return graph;
+}
+
+void record(const Graph& graph, int step) {
+    std::cout << "{\"event\":\"best\",\"step\":" << step
+              << ",\"violated_spines\":" << graph.score.first
+              << ",\"excess_pages\":" << graph.score.second
+              << ",\"graph\":{\"n\":" << graph.n << ",\"red_edges\":[";
+    bool comma = false;
+    for (const auto& edge : graph.edges) {
+        if (graph.is_red(edge.first, edge.second)) {
+            if (comma) std::cout << ',';
+            std::cout << '[' << edge.first << ',' << edge.second << ']';
+            comma = true;
+        }
+    }
+    std::cout << "]}}" << std::endl;
+}
+
+bool anneal(Score from, Score to, int step, Random& random) {
+    if (to <= from) return true;
+    const double pulse = 1.0 - (step % 40000) / 40000.0;
+    const double heat = 0.10 + 1.5 * pulse * pulse * pulse;
+    const int uphill = to.first != from.first ? to.first - from.first : to.second - from.second;
+    return std::generate_canonical<double, 53>(random) < std::exp(-uphill / heat);
+}
+
+bool memory_pressure() {
+#ifdef _WIN32
+    MEMORYSTATUSEX memory{};
+    memory.dwLength = sizeof(memory);
+    constexpr auto reserve = 2304ull * 1024 * 1024;
+    return !GlobalMemoryStatusEx(&memory) || memory.ullAvailPhys < reserve;
+#else
+    return false;
+#endif
+}
+
+void search(int seed, int steps, int max_seconds, const std::string& mode,
+            const std::string& kind) {
+    if (seed < 0 || steps < 1 || max_seconds < 1 ||
+        (mode != "tabu" && mode != "anneal") ||
+        (kind != "random" && kind != "bipartite" && kind != "schlafli")) {
+        throw std::runtime_error("Invalid search parameters");
+    }
+    Random random(seed);
+    auto graph = start(random, kind);
+    std::array<int, max_edges> taboo_until{};
+    Score best = graph.score;
+    record(graph, 0);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(max_seconds);
+    int step = 0;
+    const bool tabu = mode == "tabu";
+    const char* reason = "steps";
+    while (step < steps && best.first > 0) {
+        if ((step & 4095) == 0 && memory_pressure()) {
+            reason = "memory";
+            break;
+        }
+        if ((step & 1023) == 0 && std::chrono::steady_clock::now() >= deadline) {
+            reason = "deadline";
+            break;
+        }
+        ++step;
+        int selected = -1;
+        Flip chosen;
+        for (int attempt = 0; attempt < (tabu ? 12 : 1); ++attempt) {
+            const int edge = graph.propose(random);
+            if (!graph.allowed(edge)) continue;
+            const auto move = graph.preview(edge);
+            if (taboo_until[edge] > step && move.score >= best) continue;
+            if (selected == -1 || move.score < chosen.score) {
+                selected = edge;
+                chosen = move;
+            }
+        }
+        if (selected == -1 || (!tabu && !anneal(graph.score, chosen.score, step, random))) {
+            continue;
+        }
+        graph.apply(selected, chosen);
+        if (tabu) taboo_until[selected] = step + 7 + pick(random, 11);
+        if (graph.score < best) {
+            best = graph.score;
+            record(graph, step);
+        }
+    }
+    if (best.first == 0) reason = "found";
+    std::cout << "{\"event\":\"end\",\"step\":" << step << ",\"reason\":\"" << reason << '"'
+              << ",\"violated_spines\":" << best.first
+              << ",\"excess_pages\":" << best.second << "}" << std::endl;
+}
+
+// Independent triangle enumeration checks the entire cache after a flip.
+void check_cache(const Graph& graph) {
+    std::array<int, max_edges> expected{};
+    for (int u = 0; u < graph.n; ++u) {
+        for (int v = u + 1; v < graph.n; ++v) {
+            for (int w = v + 1; w < graph.n; ++w) {
+                if (graph.is_red(u, v) == graph.is_red(u, w) &&
+                    graph.is_red(u, v) == graph.is_red(v, w)) {
+                    ++expected[graph.ids[u][v]];
+                    ++expected[graph.ids[u][w]];
+                    ++expected[graph.ids[v][w]];
+                }
+            }
+        }
+    }
+    Score score{};
+    for (int edge = 0; edge < static_cast<int>(graph.edges.size()); ++edge) {
+        const int excess = std::max(0, expected[edge] - graph.limits[graph.is_red(edge)]);
+        if (expected[edge] != graph.pages[edge] || excess != graph.excess[edge] ||
+            (excess > 0) != (graph.position[edge] >= 0) ||
+            (excess > 0 && graph.violations[graph.position[edge]] != edge)) {
+            throw std::runtime_error("Incremental spine cache disagrees with triangles");
+        }
+        score.first += excess > 0;
+        score.second += excess;
+    }
+    if (score != graph.score || score.first != static_cast<int>(graph.violations.size())) {
+        throw std::runtime_error("Incremental score disagrees with triangles");
+    }
+}
+
+void self_test() {
+    for (int mask = 0; mask < 1024; ++mask) {
+        Graph graph(5, 1, 2);
+        for (int edge = 0; edge < 10; ++edge) {
+            if ((mask >> edge) & 1) graph.toggle(graph.edges[edge].first, graph.edges[edge].second);
+        }
+        graph.initialize();
+        check_cache(graph);
+        for (int edge = 0; edge < 10; ++edge) {
+            graph.apply(edge, graph.preview(edge));
+            check_cache(graph);
+            graph.apply(edge, graph.preview(edge));
+            check_cache(graph);
+        }
+    }
+    Random random(17);
+    for (const auto* kind : {"random", "bipartite", "schlafli"}) {
+        auto graph = start(random, kind);
+        for (int step = 0; step < 1024; ++step) {
+            const int edge = pick(random, static_cast<int>(graph.edges.size()));
+            graph.apply(edge, graph.preview(edge));
+            check_cache(graph);
+        }
+    }
+    std::cout << "1024 five-vertex initializations and 23552 flips cross-checked" << std::endl;
+}
+
+int main(int argc, char** argv) {
+    try {
+        if (argc == 2 && std::string(argv[1]) == "check") {
+            self_test();
+        } else if (argc == 6) {
+            search(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]), argv[4], argv[5]);
+        } else {
+            throw std::runtime_error("Usage: heuristic check | SEED STEPS MAX_SECONDS MODE START");
+        }
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}
