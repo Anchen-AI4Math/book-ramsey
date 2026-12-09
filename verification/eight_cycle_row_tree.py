@@ -75,7 +75,8 @@ def build(out):
                       "  change (" + " ++ ".join(batches[v]) + f").filter {pred} = []",
                       "  simp only [List.filter_append, " + ", ".join("empty_"+b for b in batches[v]) + ", List.nil_append]",
                       f"theorem child{v} (tail : List Nat) : read vs dom ok 1 {prior} ({v}::tail) = some tail := by",
-                      f"  change (options dom ok {prior} {v}).foldlM _ tail = some tail",
+                      f"  change (options dom ok {prior} {v}).foldlM",
+                      f"    (fun t r => read vs dom ok 0 (({v},r)::{prior}) t) tail = some tail",
                       f"  rw [dead{v}]", "  rfl"])
     lines.extend([f"theorem rootStep (tail : List Nat) : read vs dom ok 2 [] ({root}::tail) =",
                   f"    ({domains[root]} : List Nat).foldlM (fun t r => read vs dom ok 1 [({root},r)] t) tail := rfl",
