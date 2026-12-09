@@ -150,8 +150,9 @@ struct Graph {
 
     bool allowed(int edge) const {
         const auto endpoints = edges[edge];
+        const int maximum = n == 25 ? 11 : 13;
         return is_red(edge) ||
-               (count(red[endpoints.first]) < 13 && count(red[endpoints.second]) < 13);
+               (count(red[endpoints.first]) < maximum && count(red[endpoints.second]) < maximum);
     }
 
     int propose(Random& random) const {
@@ -165,6 +166,29 @@ struct Graph {
         return ids[pick(random, 2) ? endpoints.first : endpoints.second][__builtin_ctz(bits)];
     }
 };
+
+struct Rewire {
+    int second;
+    Score score;
+};
+
+Rewire preview_rewire(Graph& graph, int first, const Flip& removal, Random& random) {
+    const auto endpoints = graph.edges[first];
+    const int pivot = pick(random, 2) ? endpoints.first : endpoints.second;
+    const int dropped = pivot == endpoints.first ? endpoints.second : endpoints.first;
+    graph.apply(first, removal);
+    const Mask eligible = graph.full & ~(graph.red[pivot] | (Mask{1} << pivot) | (Mask{1} << dropped));
+    int next = -1;
+    if (eligible) {
+        Mask remaining = eligible;
+        for (int rank = pick(random, count(eligible)); rank > 0; --rank) remaining &= remaining - 1;
+        int edge = graph.ids[pivot][__builtin_ctz(remaining)];
+        if (graph.allowed(edge)) next = edge;
+    }
+    const Score score = next < 0 ? removal.score : graph.preview(next).score;
+    graph.apply(first, graph.preview(first));
+    return {next, score};
+}
 
 // Red means two disjoint lines in the 27-line configuration of a cubic surface.
 // Types 0, 1 and 2 are indexed by {i}, {i}, and {i,j}, respectively.
@@ -260,19 +284,23 @@ bool memory_pressure() {
 void search(int order, int seed, int steps, int max_seconds, const std::string& mode,
             const std::string& kind, const std::string& seed_bits) {
     if ((order != 25 && order != 26) || seed < 0 || steps < 1 || max_seconds < 1 ||
-        (mode != "tabu" && mode != "anneal") ||
+        (mode != "tabu" && mode != "anneal" && mode != "rewire") ||
         (kind != "random" && kind != "bipartite" && kind != "schlafli" &&
          (kind != "published" || order != 25 || seed_bits.empty()))) {
         throw std::runtime_error("Invalid search parameters");
     }
     Random random(seed);
     auto graph = start(random, order, kind, seed_bits);
+    auto incumbent = graph;
     std::array<int, max_edges> taboo_until{};
     Score best = graph.score;
     record(graph, 0);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(max_seconds);
     int step = 0;
-    const bool tabu = mode == "tabu";
+    const bool rewire = mode == "rewire";
+    const bool tabu = rewire || mode == "tabu";
+    int perturb_at = 35000;
+    int perturbations = 0;
     const char* reason = "steps";
     while (step < steps && best.first > 0) {
         if ((step & 4095) == 0 && memory_pressure()) {
@@ -284,30 +312,63 @@ void search(int order, int seed, int steps, int max_seconds, const std::string& 
             break;
         }
         ++step;
+        if (rewire && step >= perturb_at) {
+            graph = incumbent;
+            taboo_until.fill(0);
+            const int flips = 4 + pick(random, 25);
+            for (int flip = 0; flip < flips; ++flip) {
+                const int edge = pick(random, static_cast<int>(graph.edges.size()));
+                if (graph.allowed(edge)) graph.apply(edge, graph.preview(edge));
+                if (graph.score < best) {
+                    best = graph.score;
+                    incumbent = graph;
+                    record(graph, step);
+                    if (best.first == 0) break;
+                }
+            }
+            ++perturbations;
+            perturb_at = step + 35000;
+            if (best.first == 0) break;
+        }
         int selected = -1;
-        Flip chosen;
+        int selected_second = -1;
+        Score chosen;
         for (int attempt = 0; attempt < (tabu ? 12 : 1); ++attempt) {
             const int edge = graph.propose(random);
             if (!graph.allowed(edge)) continue;
-            const auto move = graph.preview(edge);
-            if (taboo_until[edge] > step && move.score >= best) continue;
-            if (selected == -1 || move.score < chosen.score) {
+            const auto flip = graph.preview(edge);
+            Rewire move{-1, flip.score};
+            if (rewire && graph.is_red(edge) && pick(random, 2) == 0) {
+                move = preview_rewire(graph, edge, flip, random);
+            }
+            const bool taboo = taboo_until[edge] > step ||
+                               (move.second >= 0 && taboo_until[move.second] > step);
+            if (taboo && move.score >= best) continue;
+            if (selected == -1 || move.score < chosen) {
                 selected = edge;
-                chosen = move;
+                selected_second = move.second;
+                chosen = move.score;
             }
         }
-        if (selected == -1 || (!tabu && !anneal(graph.score, chosen.score, step, random))) {
+        if (selected == -1 || (!tabu && !anneal(graph.score, chosen, step, random))) {
             continue;
         }
-        graph.apply(selected, chosen);
+        graph.apply(selected, graph.preview(selected));
+        if (selected_second >= 0) {
+            graph.apply(selected_second, graph.preview(selected_second));
+            taboo_until[selected_second] = step + 7 + pick(random, 11);
+        }
         if (tabu) taboo_until[selected] = step + 7 + pick(random, 11);
         if (graph.score < best) {
             best = graph.score;
+            incumbent = graph;
+            perturb_at = step + 35000;
             record(graph, step);
         }
     }
     if (best.first == 0) reason = "found";
     std::cout << "{\"event\":\"end\",\"step\":" << step << ",\"reason\":\"" << reason << '"'
+              << ",\"perturbations\":" << perturbations
               << ",\"violated_spines\":" << best.first
               << ",\"excess_pages\":" << best.second << "}" << std::endl;
 }
@@ -367,7 +428,27 @@ void self_test() {
             check_cache(graph);
         }
     }
-    std::cout << "1024 five-vertex initializations and 23552 flips cross-checked" << std::endl;
+    auto graph = start(random, 25, "random");
+    int paired = 0;
+    for (int trial = 0; trial < 2048; ++trial) {
+        const int edge = pick(random, static_cast<int>(graph.edges.size()));
+        if (!graph.is_red(edge)) continue;
+        const auto first = graph.preview(edge);
+        const auto prior = graph.score;
+        const auto move = preview_rewire(graph, edge, first, random);
+        if (prior != graph.score) throw std::runtime_error("Rewire did not restore preview state");
+        check_cache(graph);
+        if (move.second < 0) continue;
+        graph.apply(edge, first);
+        if (!graph.allowed(move.second)) throw std::runtime_error("Rewire exceeds degree bound");
+        graph.apply(move.second, graph.preview(move.second));
+        ++paired;
+        if (graph.score != move.score) throw std::runtime_error("Rewire preview disagrees with move");
+        check_cache(graph);
+    }
+    if (paired < 300) throw std::runtime_error("Rewire control moved too few pairs");
+    std::cout << "1024 five-vertex initializations, 23552 flips and " << paired
+              << " paired moves cross-checked" << std::endl;
 }
 
 int main(int argc, char** argv) {
