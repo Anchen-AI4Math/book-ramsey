@@ -49,11 +49,9 @@ def low_graphs():
 
 
 def attachments(masks, stabilizer):
-    triangles = [sum(1 << u for u in triple) for triple in itertools.combinations(range(7), 3)]
-    seen = set()
+    triangles = sorted(sum(1 << u for u in triple) for triple in itertools.combinations(range(7), 3))
+    raw = {}
     for x, y in itertools.combinations_with_replacement(triangles, 2):
-        if (x, y) in seen:
-            continue
         residual = [2 - (masks[i] & masks[j]).bit_count()
                     - sum(bool(g & (1 << i) and g & (1 << j)) for g in (x, y)) for i, j in PAIRS]
         if min(residual) < 0 or sum(residual) != 12:
@@ -66,9 +64,18 @@ def attachments(masks, stabilizer):
             continue
         for i, multiplicity in enumerate(singles):
             groups.extend([1 << i] * multiplicity)
+        raw[x, y] = sorted(groups)
+    covered = set()
+    for (x, y), groups in raw.items():
+        if (x, y) in covered:
+            continue
         orbit = {tuple(sorted((permute(x, p), permute(y, p)))) for p in stabilizer}
-        seen.update(orbit)
-        yield sorted(groups), len(orbit)
+        if not orbit.issubset(raw) or not orbit.isdisjoint(covered):
+            raise ValueError("Stabilizer images do not partition the raw attachments")
+        covered.update(orbit)
+        yield groups, len(orbit)
+    if covered != set(raw):
+        raise ValueError("An attachment was not represented")
 
 
 def upper(formula, terms, bound):
@@ -214,6 +221,9 @@ def run():
     out = Path.home() / ".local/share/openresearch/files/book-ramsey/seven-low-sat" / os.environ["ORX_RUN_ID"]
     print('::orx:: {"phase":"outer","step":0,"of":1}', flush=True)
     result = explore(out, solver)
+    if result["all_excluded"]:
+        result["full_manifest_replay"] = audit_directory(out)
+        write_json(out / "summary.json", result)
     print("Seven-low SAT:", json.dumps(result, sort_keys=True), flush=True)
     print("::orx:: " + json.dumps({"phase": "outer", "step": 1, "of": 1, "m": {
         "cases": result["normalized_cases"], "excluded": result["counts"].get("UNSAT", 0),
