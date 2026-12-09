@@ -66,7 +66,7 @@ def archived_root_units():
 
 
 def run(*, root=False):
-    caps = restrict(memory_mib=2000, minimum_mib=1900)
+    caps = restrict(memory_mib=2000, minimum_mib=1900, concurrent_jobs=1 if root else 2)
     print("local caps", json.dumps(caps), flush=True)
     out = RAMSEY_FILES / ("platform-root-units" if root else "platform-page-counters") / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
