@@ -116,6 +116,6 @@ theorem simultaneous_lex (edges : List Nat) (candidates : List (Nat → Bool))
   apply (lexGood_iff_rank best _).2
   have h := greatest (fun e => best (move e)) preserves
   rw [wordRank_move best _ move edges (fun _ => rfl)] at h
-  simpa only [List.map_map, Function.comp_def] using h
+  simpa [List.map_map, Function.comp_def] using h
 
 end RamseyCNF
