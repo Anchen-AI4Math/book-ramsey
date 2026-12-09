@@ -36,13 +36,34 @@ def interval(f,values,lower,upper):
     bound(f,[-v for v in values],len(values)-lower)
 
 
-def instance(rows,cols,gaps):
+def lower_counter(f,values,limit):
+    """A true output at j has a witness of at least j true inputs."""
+    previous={}
+    for i,lit in enumerate(values,1):
+        current={}
+        for j in range(1,min(i,limit)+1):
+            q=f.variable()
+            current[j]=q
+            carry=[previous[j]] if j in previous else []
+            f.clause(-q,*carry,lit)
+            if j>1:
+                f.clause(-q,*carry,previous[j-1])
+        previous=current
+    return previous
+
+
+def instance(rows,cols,gaps,split=None):
     high=range(len(cols))
     edges=list(combinations(high,2))
     f=Formula(len(edges))
     ids={e:i for i,e in enumerate(edges,1)}
     def edge(i,j):
         return ids[min(i,j),max(i,j)]
+    empty=[z for z in high if not cols[z]]
+    exceptions={z:[] for z in empty}
+    if split is not None:
+        assert len(empty)==3 and 0<=split<=3
+        interval(f,[edge(i,j) for i,j in combinations(empty,2)],split,split)
     for z,c in enumerate(cols):
         deg=9-c.bit_count()
         interval(f,[edge(z,y) for y in high if y!=z],deg,deg)
@@ -50,6 +71,13 @@ def instance(rows,cols,gaps):
             upper=3-(c>>i&1)-(low&c).bit_count()
             values=[edge(z,y) for y in high if y!=z and (cols[y]>>i&1)]
             interval(f,values,max(0,upper-gaps[i]),upper)
+            if split is not None and z in exceptions:
+                # All five low spines to an empty-column vertex are blue.
+                q=lower_counter(f,values,3)
+                f.clause(q[2])
+                exc=f.variable()
+                exceptions[z].append(exc)
+                f.clause(exc,q[3])
     for z,y in edges:
         cross=(cols[z]&cols[y]).bit_count()
         common=[]
@@ -65,10 +93,24 @@ def instance(rows,cols,gaps):
         is_red=edge(z,y)
         bound(f,common,4-cross)
         bound(f,common,2-cross,is_red)
+        if split is not None and (z in exceptions or y in exceptions):
+            assert cross==0
+            q=lower_counter(f,common,4)
+            f.clause(q[2])
+            f.clause(is_red,q[3])
+            exc=f.variable()
+            f.clause(-exc,-is_red)
+            f.clause(is_red,exc,q[4])
+            for p in (z,y):
+                if p in exceptions:
+                    exceptions[p].append(exc)
         if cols[z]==cols[y]:
             # A lexicographically greatest upper triangle among labelings
             # within equal column classes satisfies every such transposition.
             lex_ge(f,[(edge(z,h),edge(y,h)) for h in high if h not in (z,y)])
+    if split is not None:
+        for permitted in exceptions.values():
+            bound(f,permitted,1)
     return f,edges
 
 
@@ -80,9 +122,9 @@ def digest(p):
     return h.hexdigest()
 
 
-def run_case(where,solver,rows,cols,gaps,cap):
+def run_case(where,solver,rows,cols,gaps,cap,split=None):
     where.mkdir()
-    f,edges=instance(rows,cols,gaps)
+    f,edges=instance(rows,cols,gaps,split)
     cnf=where/'formula.cnf'
     proof=where/'proof.lrat'
     model=where/'model.out'
@@ -91,8 +133,9 @@ def run_case(where,solver,rows,cols,gaps,cap):
     result=dict(low=rows,columns=cols,low_residual=gaps,variables=f.variables,
                 clauses=len(f.clauses),cnf_sha256=digest(cnf),seed=310,seconds_limit=cap)
     del f
+    result['empty_class_edges']=split
     args=[str(solver),'--plain','--lrat','--no-binary','--no-colors','--seed=310',
-          '-c','30000','-w',str(model),str(cnf),str(proof)]
+          '-c','500000','-w',str(model),str(cnf),str(proof)]
     start=time.monotonic()
     with log.open('wb') as out:
         child=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT)
@@ -102,7 +145,7 @@ def run_case(where,solver,rows,cols,gaps,cap):
                     child.wait(timeout=0.2)
                 except subprocess.TimeoutExpired:
                     if (free_bytes()<RESERVE or time.monotonic()-start>cap or
-                            (proof.exists() and proof.stat().st_size>32*(1<<20))):
+                            (proof.exists() and proof.stat().st_size>96*(1<<20))):
                         child.kill()
                         child.wait()
                         break
@@ -151,25 +194,22 @@ def main():
     print('CaDiCaL',version,digest(solver),flush=True)
     folder=Path.home()/'.local/share/openresearch/files/book-ramsey/theory-certificates/five-low-sat'/os.environ['ORX_RUN_ID']
     folder.mkdir(parents=True,exist_ok=False)
-    coverage=json.loads((Path(__file__).parent/'five-low-coverage.json').read_text())
-    prev={tuple(r['low']):set(r['eliminated']) for r in coverage}
-    cases=[]
-    for low,maps in low_blocks():
-        for index,(cols,gaps) in enumerate(designs(low,maps)):
-            cases.append((index in prev[tuple(low)],low,index,cols,gaps))
-    cases.sort()
+    low,maps=next((r,m) for r,m in low_blocks() if r==[26,21,10,5,3])
+    cols,gaps=next(designs(low,maps))
+    assert cols==(0,0,0,1,2,3,4,6,6,8,9,9,12,12,16,16,17,18,20,24)
+    cases=range(4)
     deadline=time.monotonic()+270
     statuses=Counter()
     manifest=[]
-    for finished,low,index,cols,gaps in cases:
+    for split in cases:
         remaining=deadline-time.monotonic()
         if remaining<1 or free_bytes()<RESERVE:
             break
-        label='-'.join(map(str,low))+f'_{index}'
-        result=run_case(folder/label,solver,low,cols,gaps,min(5.0,remaining))
+        label='26-21-10-5-3_0-split-'+str(split)
+        result=run_case(folder/label,solver,low,cols,gaps,min(55.0,remaining),split)
         statuses[result['status']]+=1
-        manifest.append(dict(case=label,previously_excluded=finished,**result))
-        print(json.dumps(dict(case=label,previously_excluded=finished,status=result['status'],
+        manifest.append(dict(case=label,**result))
+        print(json.dumps(dict(case=label,status=result['status'],
                               seconds=result['seconds'])),flush=True)
         if result['status']=='SAT':
             break
