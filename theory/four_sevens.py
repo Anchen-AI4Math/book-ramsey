@@ -50,17 +50,20 @@ def designs():
                 yield tuple(rows),key
 
 
-def model(h,low,masks,triples):
+def model(h,low,masks,triples,actual=None):
     metadata = []
     base,rhs,limits = tri.system(h,metadata)
+    x = [] if actual is None else [actual[k] for k in metadata]
     rows = defaultdict(Counter)
     targets = {}
     grades = [d for d in (8,9,10) if h[d-7]]
     offset = sum(h)-11
     active = [m for m,k in enumerate(masks) if k]
     types = list(product(active,grades))
-    def var(limit):
+    def var(limit,key):
         limits.append(limit)
+        if actual is not None:
+            x.append(actual[key])
         return len(limits)-1
     # Tie actual global pair/codegree populations to the marked counts.
     for j,col in enumerate(metadata):
@@ -83,13 +86,13 @@ def model(h,low,masks,triples):
         targets['lowtotal',i] = 6*low[i].bit_count()-internal[i]
         targets['lowprofile',i] = 1
         for sig in tri.SIGNATURES[7]:
-            j = var(1)
+            j = var(1,('lowprofile',i,sig))
             rows['lowprofile',i][j] = 1
             for k,v in enumerate(sig):
                 rows['lowlink',i,k][j] -= v
     for M,d in types:
         t = (M,d)
-        j = var(min(masks[M],h[d-7]))
+        j = var(min(masks[M],h[d-7]),('type',t))
         rows['masks',M][j] = rows['degrees',d][j] = 1
         targets['masks',M] = masks[M]
         targets['degrees',d] = h[d-7]
@@ -109,7 +112,7 @@ def model(h,low,masks,triples):
             rows['lowpair',t,i][j] -= 1
             rows['lowpages',t,i][j] -= fixed
             for common in range(fixed,(2 if red else 7+d-offset)+1):
-                k = var(min(masks[M],h[d-7]))
+                k = var(min(masks[M],h[d-7]),('marked',i,t,common))
                 rows['lowpair',t,i][k] += 1
                 rows['lowpages',t,i][k] += common
                 rows['global',7,d,red,common][k] += 1
@@ -127,7 +130,7 @@ def model(h,low,masks,triples):
         fixed = (M&N).bit_count()
         for red in (0,1):
             for common in range(fixed,(2 if red else a+d-offset)+1):
-                j = var(upper)
+                j = var(upper,('outsidepair',t,u,red,common))
                 rows['global',min(a,d),max(a,d),red,common][j] += 1
                 for own,other in ((t,u),(u,t)):
                     P,b = own
@@ -151,7 +154,7 @@ def model(h,low,masks,triples):
             if not upper:
                 continue
             for bits in product((0,1),repeat=3):
-                j = var(upper)
+                j = var(upper,('outsidetriple',ds,bits))
                 colors = dict(zip(tri.PAIRS,bits))
                 for (u,v),red in colors.items():
                     w = 3-u-v
@@ -163,8 +166,14 @@ def model(h,low,masks,triples):
                     rows['ext-end',M,N,red,M][j] += uw
                     rows['ext-end',M,N,red,N][j] += vw
     for key in sorted(set(rows)|set(targets),key=str):
+        if actual is not None:
+            value = sum(v*x[j] for j,v in rows[key].items())
+            assert value==targets.get(key,0),(key,value,targets.get(key,0))
         base.append(rows[key])
         rhs.append(targets.get(key,0))
+    if actual is not None:
+        assert len(x)==len(limits) and all(0<=v<=u for v,u in zip(x,limits))
+        assert all(sum(v*x[j] for j,v in row.items())==b for row,b in zip(base,rhs))
     return base,rhs,limits
 
 
@@ -185,9 +194,33 @@ def control():
     mult = tuple(masks[i] for i in range(16))
     degrees = Counter(len(adj[x].intersection(keep)) for x in keep)
     h = [degrees[d] for d in range(7,11)]
-    rec = tri.screen(h,builder=lambda h:model(h,list(map(bits,low)),mult,True),seconds=5)
-    assert rec['status']=='lp_open',rec['status']
-    return u,v,h
+    adj = [N.intersection(keep) for N in adj]
+    ds = {x:len(adj[x]) for x in keep}
+    actual = Counter()
+    for x in keep:
+        inside = Counter(len(adj[x]&adj[y]) for y in adj[x])
+        sig = tuple(inside[i] for i in range(3))
+        actual['profile',ds[x],sig] += 1
+        actual['composition',ds[x],tuple(sum(ds[y]==d for y in adj[x]) for d in sorted(degrees))] += 1
+        if x in low:
+            actual['lowprofile',low.index(x),sig] += 1
+        else:
+            actual['type',(bits(x),ds[x])] += 1
+    for a,b in combinations(keep,2):
+        red = int(b in adj[a])
+        common = len(adj[a]&adj[b])
+        actual['pair',min(ds[a],ds[b]),max(ds[a],ds[b]),red,common] += 1
+        if a not in low and b not in low:
+            t,w = sorted(((bits(a),ds[a]),(bits(b),ds[b])))
+            actual['outsidepair',t,w,red,common] += 1
+        elif (a in low)!=(b in low):
+            i,z = (a,b) if a in low else (b,a)
+            actual['marked',low.index(i),(bits(z),ds[z]),common] += 1
+    for fn,vertices,label in ((ds.get,keep,'triple'),(bits,[x for x in keep if x not in low],'outsidetriple')):
+        for T in combinations(sorted(vertices,key=lambda x:(fn(x),x)),3):
+            actual[label,tuple(map(fn,T)),tuple(int(y in adj[x]) for x,y in combinations(T,2))] += 1
+    rows,_,_ = model(h,list(map(bits,low)),mult,True,actual)
+    return u,v,h,len(rows)
 
 
 def replay(folder):
