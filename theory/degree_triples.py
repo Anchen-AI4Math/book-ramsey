@@ -126,6 +126,41 @@ def exact_gap(rows, rhs, limits, weights):
     return sum(rhs[i]*w for i,w in weights)-sum(max(0,v)*u for v,u in zip(coeff,limits))
 
 
+def cut_screen(h):
+    """Cheapest neighbors for each fixed number of neighbors across a cut."""
+    n = {d:k for d,k in zip(range(7,11),h) if k}
+    degrees = list(n)
+    size = 1 << len(degrees)
+    intervals = {}
+    for d in degrees:
+        others = [a for a in degrees for _ in range(n[a]-(a==d))]
+        max_red = max(b+2*c for _,b,c in SIGNATURES[d])
+        cap = max_red + sum(a+d-14 for a in others)
+        # A chosen neighbor of degree a consumes (a-1) + (a+d-14)
+        # in the root's codegree bound, replacing a potential blue pair.
+        for mask in range(1,size):
+            weights = [[],[]]
+            group = {a for i,a in enumerate(degrees) if mask >> i & 1}
+            for a in others:
+                weights[int(a in group)].append(2*a+d-15)
+            allowed = []
+            for k in range(max(0,d-len(weights[0])),min(d,len(weights[1]))+1):
+                if sum(weights[0][:d-k])+sum(weights[1][:k])<=cap:
+                    allowed.append(k)
+            if not allowed:
+                return dict(status='cut_excluded',root=d,group=mask)
+            intervals[d,mask] = (min(allowed),max(allowed))
+    for a in range(1,size):
+        for b in range(1,size):
+            if a&b:
+                continue
+            lo = sum(n[d]*intervals[d,b][0] for i,d in enumerate(degrees) if a >> i & 1)
+            hi = sum(n[d]*intervals[d,a][1] for i,d in enumerate(degrees) if b >> i & 1)
+            if lo>hi:
+                return dict(status='cut_excluded',left=a,right=b,gap=lo-hi)
+    return None
+
+
 def screen(histogram):
     import numpy as np
     from scipy.optimize import linprog
@@ -165,14 +200,19 @@ def replay(path):
         if rec['status']=='excluded':
             gap = exact_gap(*system(h),rec['weights'])
             assert gap==rec['gap'] and gap>0
+        elif rec['status']=='cut_excluded':
+            assert dict(counts=list(h),**cut_screen(h))==rec
     print('integer replay',len(seen),'histograms checked')
 
 
 def main():
-    print('local resources',restrict(memory_mib=384,minimum_mib=120),flush=True)
-    import warnings
-    from scipy.optimize import OptimizeWarning
-    warnings.filterwarnings('ignore',category=OptimizeWarning,message='Unrecognized options.*')
+    resources = restrict(memory_mib=384,minimum_mib=40)
+    with_lp = resources['memory_limit_mib']>=180
+    print('local resources',resources,'triple LP enabled',with_lp,flush=True)
+    if with_lp:
+        import warnings
+        from scipy.optimize import OptimizeWarning
+        warnings.filterwarnings('ignore',category=OptimizeWarning,message='Unrecognized options.*')
     todo = [(a,b,c,25-a-b-c) for a in range(25) for b in range(25-a)
             for c in range(25-a-b) if (a+c)%2==0 and a+b+c>0]
     # Start with histograms close to regularity, including potential
@@ -181,7 +221,7 @@ def main():
     folder = (Path.home()/'.local/share/openresearch/files/book-ramsey/theory-certificates'
               /'degree-triples'/os.environ['ORX_RUN_ID'])
     folder.mkdir(parents=True)
-    result = dict(target=len(todo),histograms=[])
+    result = dict(target=len(todo),triple_lp=with_lp,histograms=[])
     output = folder/'histograms.json'
     start = time.monotonic()
     counts = Counter()
@@ -189,7 +229,9 @@ def main():
     for h in todo:
         if time.monotonic()-start>210 or free_bytes()<RESERVE:
             break
-        row = screen(h)
+        row = cut_screen(h)
+        if row is None:
+            row = screen(h) if with_lp else dict(status='cut_open')
         counts[row['status']]+=1
         result['histograms'].append(dict(counts=h,**row))
         if len(result['histograms'])%200==0:
@@ -198,8 +240,8 @@ def main():
     replay(output)
     print('summary',dict(counts),'unvisited',len(todo)-sum(counts.values()),flush=True)
     print('::orx:: '+json.dumps(dict(phase='completion',step=sum(counts.values()),
-          of=len(todo),m=dict(certified_histograms=counts['excluded'],
-          unresolved=len(todo)-counts['excluded']))),flush=True)
+          of=len(todo),m=dict(certified_histograms=counts['excluded']+counts['cut_excluded'],
+          unresolved=len(todo)-counts['excluded']-counts['cut_excluded']))),flush=True)
 
 
 if __name__=='__main__':
