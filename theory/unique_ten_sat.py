@@ -113,7 +113,7 @@ def audit(folder):
 
 
 def run():
-    limits = restrict(memory_mib=64, minimum_mib=64)
+    limits = restrict(memory_mib=512, minimum_mib=300)
     print(json.dumps(limits), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}', flush=True)
     print("Baseline:", json.dumps(baseline()), flush=True)
