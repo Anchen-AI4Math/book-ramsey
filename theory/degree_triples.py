@@ -30,14 +30,17 @@ def signatures(d):
 SIGNATURES = {d:signatures(d) for d in range(7,11)}
 
 
-def system(histogram):
+def system(histogram, metadata=None):
     n = {i+7:q for i,q in enumerate(histogram) if q}
+    offset = sum(histogram)-11
     rows = defaultdict(Counter)
     rhs = {}
     limits = []
 
-    def variable(cap):
+    def variable(cap, kind):
         limits.append(cap)
+        if metadata is not None:
+            metadata.append(kind)
         return len(limits)-1
 
     for a,b in combinations_with_replacement(n,2):
@@ -48,8 +51,8 @@ def system(histogram):
         for red in (0,1):
             # A blue pair has at most nine common blue neighbors. Its common
             # red count is the common blue count plus a+b-23.
-            for common in range((2 if red else a+b-14)+1):
-                j = variable(total)
+            for common in range((2 if red else a+b-offset)+1):
+                j = variable(total,('pair',a,b,red,common))
                 pair = (a,b,red)
                 rows['pairs',a,b][j] = 1
                 for d,other in ((a,b),(b,a)):
@@ -65,7 +68,7 @@ def system(histogram):
         rhs['degree',d] = d*n[d]
         rhs['roots',d] = n[d]
         for sig in SIGNATURES[d]:
-            j = variable(n[d])
+            j = variable(n[d],('profile',d,sig))
             rows['roots',d][j] = 1
             for common, count in enumerate(sig):
                 rows['link',d,common][j] -= count
@@ -80,10 +83,10 @@ def system(histogram):
                 continue
             k = dict(zip(n,vector))
             total = sum(k[a]*(a-1) for a in n)
-            blue_cap = sum((slots[a]-k[a])*(d+a-14) for a in n)
+            blue_cap = sum((slots[a]-k[a])*(d+a-offset) for a in n)
             if total>max_red_sum+blue_cap:
                 continue
-            j = variable(n[d])
+            j = variable(n[d],('composition',d,vector))
             rows['compositions',d][j] += 1
             for a in n:
                 rows['neighbor',d,a][j] -= k[a]
@@ -94,7 +97,7 @@ def system(histogram):
         if not total:
             continue
         for bits in product((0,1),repeat=3):
-            j = variable(total)
+            j = variable(total,('triple',degrees,bits))
             colors = dict(zip(PAIRS,bits))
             for (u,v),red in colors.items():
                 w = 3-u-v
@@ -161,11 +164,11 @@ def cut_screen(h):
     return None
 
 
-def screen(histogram):
+def screen(histogram, builder=system, seconds=1.5):
     import numpy as np
     from scipy.optimize import linprog
     from scipy.sparse import coo_matrix, hstack, vstack
-    rows,rhs,limits = system(histogram)
+    rows,rhs,limits = builder(histogram)
     entries = [(i,j,v) for i,row in enumerate(rows) for j,v in row.items() if v]
     ii,jj,data = zip(*entries)
     A = coo_matrix((data,(ii,jj)),shape=(len(rows),len(limits))).tocsr()
@@ -175,7 +178,7 @@ def screen(histogram):
     B = hstack([B,-np.ones((B.shape[0],1))]).tocsr()
     result = linprog([0]*len(limits)+[1],A_ub=B,b_ub=rhs+[-b for b in rhs],
                      bounds=[(0,u) for u in limits]+[(0,None)],method='highs',
-                     options={'threads':1,'time_limit':1.5})
+                     options={'threads':1,'time_limit':seconds})
     if not result.success:
         return dict(status='solver_limit')
     if result.fun < 1e-8:
