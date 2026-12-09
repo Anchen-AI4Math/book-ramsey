@@ -15,7 +15,8 @@ from exact.local_driver import check_pressure, restrict
 CODE = {"degree":"09358fc74ac406fa5170679dc9298ba1522bcd1b",
         "nine":"93bf9382e3997ec57fc4bf614ddbebf234697200",
         "roots":"0b2e5c1084f505fc3006fb3746e4e0ebd4014f71",
-        "ten":"1bf598f074cf528fe2543c73a58e939eb0a5c2f6"}
+        "ten":"1bf598f074cf528fe2543c73a58e939eb0a5c2f6",
+        "ten-independent":"5435234e6dbb903aa18d9f755cddffaae1a34640"}
 THEORY = Path("theory-certificates")
 NINE = "29f979ab-84fc-4aaf-b0b4-099c5cbdbc73"
 ROOTS = "51fe3b84-7eea-4703-98f9-5ae91ee5df15"
@@ -55,7 +56,8 @@ def inputs(archive):
                    "three-low-triangle-seven/8d675e40-568c-47b7-8c19-7444fa62869c",
                    "three-low-triangle-seven-final/4feb12a6-3ad6-44d2-a25b-5f7c9583665c",
                    "eight-cycle-outer/fecf4860-536f-4291-bed0-d6caed68fbef",
-                   THEORY/"maximum-degree-9-11", Path("maximum-nine-audit")/NINE):
+                   THEORY/"maximum-degree-9-11", Path("maximum-nine-audit")/NINE,
+                   THEORY/"final-ten-range-audit/c43077b2-d652-4ca2-bab6-50e84e1c6363"):
         tree(folder)
     add("eight-cycle/cobalt-full-audit.json")
     add(THEORY/"three-low/cases.json")

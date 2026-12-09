@@ -69,6 +69,11 @@ def run(stage):
         invoke("ten","-m","theory.all_ten_pages",certificates/"all-ten-pages"/TEN)
         merged = read(certificates/"all-ten-pages"/TEN/"combined-coverage.json")
         assert merged["open_counts"]==[] and merged["excluded_counts"]==list(range(1,26))
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)/"independent"
+            invoke("ten-independent","-m","verification.audit_last_ten_ranges",certificates,output)
+            original = certificates/"final-ten-range-audit/c43077b2-d652-4ca2-bab6-50e84e1c6363/audit.json"
+            assert read(output/"audit.json")==read(original)
         print("checked six LRAT refutations",merged["lrat_additions"],flush=True)
 
 

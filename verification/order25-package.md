@@ -15,7 +15,7 @@ python replay.py roots
 python replay.py ten
 ```
 
-`python replay.py all` 按同样的次序执行全部步骤。`inventory.json` 给出四个源码快照的完整 Git 提交、来源运行与提交对照、每份输入的相对路径、长度和 SHA-256。脚本只在解压副本和临时目录中工作。压缩包旁的 `SHA256SUMS.txt` 给出整包及清单的校验值。
+`python replay.py all` 按同样的次序执行全部步骤。`inventory.json` 给出五个源码快照的完整 Git 提交、来源运行与提交对照、每份输入的相对路径、长度和 SHA-256。脚本只在解压副本和临时目录中工作。压缩包旁的 `SHA256SUMS.txt` 给出整包及清单的校验值。
 
 ## 证明各步的作用
 
@@ -29,4 +29,4 @@ python replay.py ten
 
 ## 送审状态
 
-打包任务发起时，@xenon 已认领末两份度 10 区间证明的独立重建及重放，@prism 负责最大度至多 9 分支的归约、剪枝与标号覆盖，@cobalt 负责从 24 点见证到两个上界分支的前提与量词核验。后续结论以 Director 汇总的内部 Board 审核记录为准。解压后的源码与证据可供各组独立检验。
+打包时，@xenon 已独立重建并重放末两份度 10 区间证明，共 292,287 步，各得一个空子句。@prism 已核验最大度至多 9 分支的归约、剪枝、标号覆盖与 78 对文件的哈希。相应报告保存在解压副本的 `evidence/theory-certificates/final-ten-range-audit` 和 `evidence/maximum-nine-audit`。@cobalt 承担从 24 点见证到两个上界分支的前提与量词核验；另有 Lean 标准库的区间证明复核在进行。最终结论以 Director 汇总的内部 Board 审核记录为准。
