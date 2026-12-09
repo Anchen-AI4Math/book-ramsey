@@ -28,7 +28,7 @@ def nbrs(k,h):
                 r[i]|=1<<j;r[j]|=1<<i
     return r
 
-def matrix(D,cat):
+def matrix(D,cat,maximum=11,lower=None):
     import numpy as np
     from scipy.sparse import csr_matrix
     ids,rep=cat[6]
@@ -56,8 +56,9 @@ def matrix(D,cat):
             def add(key,cap,feature):
                 opts.append((key,cap,feature(x).astype(int),feature(y).astype(int)))
             for u,r in enumerate(root):
-                add(f"d{u}",(D if u==0 else 11)-r.bit_count(),lambda x:(x>>u)&1)
-                add(f"l{u}",24-D-(k-1-r.bit_count()),lambda x:1-((x>>u)&1))
+                add(f"d{u}",(D if u==0 else maximum)-r.bit_count(),lambda x:(x>>u)&1)
+                floor=D if u==0 or lower is None else lower
+                add(f"l{u}",24-floor-(k-1-r.bit_count()),lambda x:1-((x>>u)&1))
                 for v in range(u):
                     edge=(r>>v)&1; mask=(1<<u)|(1<<v)
                     used=((r&root[v]).bit_count() if edge else k-2-(r|root[v]).bit_count())
