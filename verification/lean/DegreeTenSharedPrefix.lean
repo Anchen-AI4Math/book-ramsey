@@ -65,6 +65,16 @@ def decode (newKeys : Array Key) (id : Nat) : Key :=
 def mapped (d : Array Key) (cs : List (CNF.Clause Nat)) : List (CNF.Clause Key) :=
   cs.map (CNF.Clause.relabel (decode d))
 
+/-- Compose a short archive slice with the already verified remainder. -/
+theorem mapped_append_slice (d : Array Key) (head tail : List (CNF.Clause Nat))
+    (target : List (CNF.Clause Key)) (offset size : Nat)
+    (first : mapped d head = (target.drop offset).take size)
+    (rest : mapped d tail = target.drop (offset + size)) :
+    mapped d (head ++ tail) = target.drop offset := by
+  unfold mapped at *
+  rw [List.map_append, first, rest, ← List.drop_drop]
+  exact List.take_append_drop _ _
+
 theorem extend_model {common : CNF Nat} (base : Nat → Bool) (i : Fin 6)
     (d : Array Key) (cs : List (CNF.Clause Nat))
     (old : ∀ v, common.VarMem v → v < cutoff) (hs : common.Sat base)

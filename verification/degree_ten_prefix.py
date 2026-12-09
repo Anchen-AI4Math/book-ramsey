@@ -50,22 +50,55 @@ def prefix_counts():
 
 def lean_leaf(out, i, keys, suffix):
     name = f"DegreeTenSuffix{i}"
-    src = ["import DegreeTenSharedPrefix", "open Std.Sat",
-           "open LeapsInBounds.BookRamsey.DegreeTenRange", "namespace " + name,
-           "set_option maxRecDepth 8192", "set_option maxHeartbeats 8000000",
-           "def keys : Array Key := #[" + ",\n".join(keys) + "]"]
-    pieces = []
-    for offset in range(0, len(suffix), 32):
-        label = f"rows{offset//32}"
-        clauses = []
-        for row in suffix[offset:offset+32]:
-            clauses.append("[" + ",".join(f"({abs(v)-1},{str(v>0).lower()})" for v in row) + "]")
-        src.append(f"def {label} : List (CNF.Clause Nat) := [\n" + ",\n".join(clauses) + "]")
-        pieces.append(label)
-    src.append("def clauses : List (CNF.Clause Nat) := " + " ++ ".join(pieces))
-    src.append(f"theorem decoded : mapped keys clauses = template ({i} : Fin 6) := by decide +kernel")
-    src.extend(["#print axioms decoded", "end " + name, ""])
-    (out/(name+".lean")).write_text("\n".join(src), encoding="utf8")
+    common = ["open Std.Sat", "open LeapsInBounds.BookRamsey.DegreeTenRange",
+              "namespace " + name, "set_option maxRecDepth 8192", "set_option maxHeartbeats 8000000"]
+
+    def emit(module, imports, declarations):
+        source = ["import " + dep for dep in imports] + common + declarations + ["end " + name, ""]
+        (out / (module + ".lean")).write_text("\n".join(source), encoding="utf8")
+
+    key_parts = []
+    data = []
+    for pos in range(0, len(keys), 24):
+        label = f"keys{pos//24}"
+        data.append(f"def {label} : Array Key := #[" + ",\n".join(keys[pos:pos+24]) + "]")
+        key_parts.append(label)
+    data.append("def keys : Array Key := " + " ++ ".join(key_parts))
+
+    offsets = list(range(0, len(suffix), 32))
+    for j, offset in enumerate(offsets):
+        rows = ["[" + ",".join(f"({abs(v)-1},{str(v>0).lower()})" for v in row) + "]"
+                for row in suffix[offset:offset+32]]
+        data.append(f"def rows{j} : List (CNF.Clause Nat) := [\n" + ",\n".join(rows) + "]")
+    data.append(f"def tail{len(offsets)} : List (CNF.Clause Nat) := []")
+    for j in reversed(range(len(offsets))):
+        data.append(f"def tail{j} := rows{j} ++ tail{j+1}")
+    data.append("def clauses := tail0")
+    emit(name+"Data", ["DegreeTenSharedPrefix"], data)
+
+    goal = f"(template ({i} : Fin 6))"
+    parts = []
+    for group in range(0, len(offsets), 4):
+        module = f"{name}Part{group//4:02d}"
+        proofs = []
+        for j in range(group, min(group+4,len(offsets))):
+            off = offsets[j]
+            size = min(32, len(suffix)-off)
+            proofs.append(f"theorem block{j} : mapped keys rows{j} = "
+                          f"({goal}.drop {off}).take {size} := by rfl")
+        emit(module, [name+"Data"], proofs)
+        parts.append(module)
+
+    proofs = [f"private theorem rest{len(offsets)} : mapped keys tail{len(offsets)} = "
+              f"{goal}.drop {len(suffix)} := by rfl"]
+    for j in reversed(range(len(offsets))):
+        off = offsets[j]
+        size = min(32, len(suffix)-off)
+        proofs.extend([f"private theorem rest{j} : mapped keys tail{j} = {goal}.drop {off} :=",
+                       f"  mapped_append_slice keys rows{j} tail{j+1} {goal} {off} {size} block{j} rest{j+1}"])
+    proofs.extend([f"theorem decoded : mapped keys clauses = {goal} := by",
+                   "  simpa only [List.drop_zero] using rest0", "#print axioms decoded"])
+    emit(name, parts, proofs)
     return name
 
 
@@ -180,9 +213,10 @@ def run():
     core="DegreeTenSharedPrefix"
     for name in [*DEPS,core]:
         shutil.copyfile(Path(__file__).with_name("lean")/(name+".lean"),out/(name+".lean"))
-    records=[]
+    records, completed, replay, failures = [], [], [], {}
     expected={core:"common_unsat_of_six", final:"archived_common_unsat", **dict.fromkeys(names,"decoded")}
-    for name in [*DEPS,core,*names,final]:
+
+    def compile_module(name):
         src,olean=out/(name+".lean"),out/(name+".olean")
         rc,log,seconds,free=execute([lean,"-j1","-s","32768","-R",out,"-o",olean,src],env,timeout=120)
         (out/(name+".log")).write_text(log+"\n",encoding="utf8")
@@ -191,21 +225,41 @@ def run():
         records.append({"module":name,"source_sha256":sha(src),"olean_sha256":sha(olean),
                         "axioms":read_axioms(log,{expected[name]}) if name in expected else {},
                         "seconds":seconds,"minimum_available_mib":free})
-        if name in names:
-            i=names.index(name)+1
-            print("Concrete interval suffix",i,report["leaves"][i-1]["suffix_clauses"],flush=True)
-            print("::orx:: "+json.dumps({"phase":"suffix","step":i,"of":6,
-                                         "m":{"kernel_suffixes":i}}),flush=True)
+
+    for name in [*DEPS,core]:
+        compile_module(name)
+    replay.append(core)
+    for i in sorted(range(6), key=lambda j: report["leaves"][j]["suffix_clauses"]):
+        name = names[i]
+        support = [name+"Data", *(p.stem for p in sorted(out.glob(name+"Part*.lean")))]
+        try:
+            for module in [*support,name]:
+                compile_module(module)
+                replay.append(module)
+        except ValueError as error:
+            failures[name] = str(error)
+            print(f"Interval {INTERVALS[i]} did not elaborate: {error}",flush=True)
+            continue
+        completed.append(i)
+        print("Concrete interval suffix",INTERVALS[i],report["leaves"][i]["suffix_clauses"],flush=True)
+        print("::orx:: "+json.dumps({"phase":"suffix","step":len(completed),"of":6,
+                                     "m":{"kernel_suffixes":len(completed)}}),flush=True)
+    if not failures:
+        compile_module(final)
+        replay.append(final)
     checker=lean.with_name("leanchecker"+lean.suffix)
-    for name in [core,*names,final]:
+    for name in replay:
         rc,log,_,_=execute([checker,"--verbose",name],env,timeout=120)
         (out/(name+"-kernel.log")).write_text(log+"\n",encoding="utf8")
         check(rc==0 and f"replaying {name}" in log, "Kernel replay failed for "+name)
-    print('::orx:: {"phase":"replay","step":8,"of":8,"m":{"replayed_modules":8}}',flush=True)
+    print("::orx:: "+json.dumps({"phase":"replay","step":len(replay),"of":len(replay),
+                                  "m":{"replayed_modules":len(replay)}}),flush=True)
     receipt={"toolchain":version,"limits":limits,"factor_sha256":sha(out/"factor.json"),
-             "modules":records,"open":["Graph-to-common-model implication",
+             "modules":records,"replayed":replay,"proved_intervals":[INTERVALS[i] for i in completed],
+             "failures":failures,"open":["Graph-to-common-model implication",
                                         "Bind the archived common prefix and its variable bound in Lean",
                                         "Kernel proofs of the six full CNF refutations"]}
     result=out/"manifest.json"
     result.write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf8")
+    check(not failures, f"Completed {len(completed)} of six intervals; see {result}")
     print("Six archived range tails checked in Lean. Manifest SHA-256",sha(result),flush=True)
