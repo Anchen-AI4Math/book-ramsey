@@ -1,0 +1,7 @@
+\section{The Ramsey number}
+\begin{theorem}
+Every colouring of the edges of $K_{25}$ contains a red $B_3$ or a blue $B_{10}$. Consequently $R(B_3,B_{10})=25$.
+\end{theorem}
+\begin{proof}
+Suppose a feasible red graph existed on 25 vertices. The degree reductions in Section~\ref{sec:degree-reductions} give $7\le\delta(G)\le\Delta(G)$ and $\Delta(G)\in\{9,10\}$. In the first case the graph has 109, 110, 111 or 112 edges. Each of the four families is excluded by the reductions and finite checks summarized in Table~\ref{tab:degree-nine-replay}. In the second case choose any vertex of degree ten as root. Section~\ref{sec:maximum-ten} leaves exactly one possible root type before the final interval split. The actual number of degree-ten vertices belongs to one of the six intervals in Table~\ref{tab:ten-intervals}, whose formulas all admit checked refutations. This exhausts the alternatives. The order-24 construction gives the reverse inequality.
+\end{proof}

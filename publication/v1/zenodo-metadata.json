@@ -1,0 +1,22 @@
+{
+  "title": "The exact book Ramsey number R(B₃,B₁₀) = 25",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "v1-review.1",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Xu, Yuxuan",
+      "affiliation": "School of Computer Science, Wuhan University, Wuhan, China"
+    }
+  ],
+  "description": "A computer-assisted proof excludes every 25-vertex red–blue colouring avoiding a red three-page book and a blue ten-page book. The known order-24 lower bound then gives equality. Integer inequalities leave maximum red degree nine or ten. The first branch splits into four edge counts. In the second, every degree-ten vertex has red neighbourhood C8 plus two isolated vertices, and six count intervals exhaust the remaining possibilities. The supporting data include integer certificates, row trees, and clausal refutations. A separate finite counting certificate excludes order 26. Full Lean formalization is outside the claim of this version.",
+  "keywords": [
+    "book Ramsey numbers",
+    "Ramsey theory",
+    "computer-assisted proof",
+    "graph enumeration",
+    "LRAT"
+  ],
+  "notes": "Internal pre-deposit metadata. Provisional creator and affiliation. Author confirmation, licence selection and release authorization pending."
+}

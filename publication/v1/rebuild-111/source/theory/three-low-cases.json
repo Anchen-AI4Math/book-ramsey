@@ -1,0 +1,461 @@
+{
+  "n": 25,
+  "maximum_red_degree": 9,
+  "red_edges": 111,
+  "low_vertices": [
+    0,
+    1,
+    2
+  ],
+  "mask_interpretation": "Bit i is a red edge to low vertex i.",
+  "cases": [
+    {
+      "low_graph": "P3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        6,
+        5,
+        3,
+        1,
+        5,
+        0,
+        1,
+        1
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        6,
+        7
+      ],
+      "exact_red": [
+        0,
+        2
+      ],
+      "exact_blue": [
+        0,
+        2
+      ],
+      "exterior_row_domain_counts": {
+        "0": 20,
+        "1": 12,
+        "2": 12,
+        "3": 4,
+        "4": 12,
+        "6": 4,
+        "7": 1
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "P3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        7,
+        4,
+        2,
+        2,
+        4,
+        1,
+        2,
+        0
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        5,
+        6,
+        6
+      ],
+      "exact_red": [
+        0,
+        2
+      ],
+      "exact_blue": [
+        0,
+        2
+      ],
+      "exterior_row_domain_counts": {
+        "0": 34,
+        "1": 19,
+        "2": 16,
+        "3": 7,
+        "4": 19,
+        "5": 4,
+        "6": 7
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "C3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        4,
+        6,
+        6,
+        0,
+        6,
+        0,
+        0,
+        0
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "exact_red": [],
+      "exact_blue": [
+        0,
+        1,
+        2
+      ],
+      "exterior_row_domain_counts": {
+        "0": 1,
+        "1": 3,
+        "2": 3,
+        "4": 3
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "C3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        5,
+        5,
+        5,
+        1,
+        6,
+        0,
+        0,
+        0
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "exact_red": [],
+      "exact_blue": [
+        0,
+        1,
+        2
+      ],
+      "exterior_row_domain_counts": {
+        "0": 2,
+        "1": 5,
+        "2": 5,
+        "3": 3,
+        "4": 6
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "C3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        6,
+        4,
+        5,
+        1,
+        5,
+        1,
+        0,
+        0
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5
+      ],
+      "exact_red": [],
+      "exact_blue": [
+        1,
+        2
+      ],
+      "exterior_row_domain_counts": {
+        "0": 12,
+        "1": 8,
+        "2": 21,
+        "3": 6,
+        "4": 21,
+        "5": 6
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "C3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        6,
+        5,
+        5,
+        0,
+        5,
+        0,
+        0,
+        1
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        7
+      ],
+      "exact_red": [],
+      "exact_blue": [],
+      "exterior_row_domain_counts": {
+        "0": 61,
+        "1": 30,
+        "2": 30,
+        "4": 30,
+        "7": 1
+      },
+      "excluded_by_empty_exterior_row": false
+    },
+    {
+      "low_graph": "C3",
+      "low_red_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "attachment_counts": [
+        7,
+        4,
+        4,
+        1,
+        4,
+        1,
+        1,
+        0
+      ],
+      "exterior_masks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        4,
+        4,
+        4,
+        4,
+        5,
+        6
+      ],
+      "exact_red": [],
+      "exact_blue": [],
+      "exterior_row_domain_counts": {
+        "0": 209,
+        "1": 75,
+        "2": 75,
+        "3": 12,
+        "4": 75,
+        "5": 12,
+        "6": 12
+      },
+      "excluded_by_empty_exterior_row": false
+    }
+  ]
+}

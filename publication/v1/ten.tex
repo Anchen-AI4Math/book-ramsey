@@ -1,0 +1,293 @@
+\section{Maximum red degree ten}
+\label{sec:maximum-ten}
+
+Assume that a red--blue colouring of \(K_{25}\) avoids a red \(B_3\)
+and a blue \(B_{10}\), has maximum red degree ten, and satisfies the
+minimum red degree bound seven. Write \(d(v)\) for the red degree
+and call such a colouring admissible in this section. The preceding
+degree bounds supply the hypotheses for this branch.
+
+\subsection{Root profiles and the first attachment screen}
+
+Choose any vertex \(r\) of red degree ten. Put \(S=N_R(r)\),
+\(T=V\setminus(S\cup\{r\})\), and let \(H\) and \(J\) be the red
+graphs on \(S\) and \(T\), respectively. The red degree of \(s\)
+in \(H\) is the number of red pages of \(rs\), so \(\Delta(H)\leq2\).
+Each component of \(H\) is a path \(P_j\) on \(j\geq1\) vertices
+or a cycle \(C_j\) on \(j\geq3\) vertices. The profile of \(H\)
+is the multiset of these components. The coefficient of \(x^{10}\) in
+\[
+  \prod_{j=1}^{10}(1-x^j)^{-1}
+  \prod_{j=3}^{10}(1-x^j)^{-1}
+\]
+is 106. Enumerating the multisets of total order ten covers all roots.
+
+For \(z\in T\), let \(A_z=N_R(z)\cap S\), \(k_z=|A_z|\),
+\(b_z=10-k_z\), and \(j_z=d_J(z)\). The blue spine \(rz\) has
+\(13-j_z\) pages, so \(4\leq j_z\leq10-k_z\). The root and the
+edges of \(H\) leave at most \(9-d_H(s)\) red incidences from
+\(s\in S\) to \(T\). A spine in \(S\) has a residual capacity
+of two or nine pages, according to its colour, less its pages
+in \(S\cup\{r\}\). These capacities bound the corresponding
+attachment indicators summed over \(T\). Each candidate mask
+\(A_z\) must respect the page capacities. In addition, for
+\(s\in S\setminus A_z\), the blue spine \(sz\) has at most nine
+blue pages in \(S\).
+
+Let \(P_S\) count monochromatic triangles with two vertices in \(S\)
+and one in \(T\), and let \(P_T\) count those with one in \(S\) and
+two in \(T\). If \(y_s\) counts the blue neighbours of \(s\in S\)
+in \(T\), then
+\begin{equation}
+  2P_T=\sum_{z\in T}(10-2b_z)j_z
+       +2\sum_{s\in S}\binom{y_s}{2}.
+  \label{eq:ten-first-cross}
+\end{equation}
+For fixed \(s\), the difference between the red edges of \(J\)
+inside its red-neighbour set and those inside its blue-neighbour
+set is \(e(J)-\sum_{z:sz\ {\rm blue}}j_z\). Adding \(\binom{y_s}{2}\)
+counts the monochromatic triangles through \(s\). The lower
+bound \(\binom{y}{2}\geq\ell y-\binom{\ell+1}{2}\) for integral
+\(y,\ell\) follows from \((y-\ell)(y-\ell-1)\geq0\).
+
+Each triangle counted by \(P_S+P_T\) contributes to two crossing
+spines. Their total capacity gives
+\[
+  2(P_S+P_T)\leq9\cdot10\cdot14-7\sum_{z\in T}k_z.
+\]
+If \(M\) counts the monochromatic triangles inside \(T\), its internal
+spines give \(3M+P_T\leq8\binom{14}{2}-6e(J)\), since the root
+already supplies a page on each blue spine inside \(T\).
+Counting mixed wedges gives
+\(M=\binom{14}{3}-\tfrac12\sum_{z\in T}j_z(13-j_z)\),
+because a nonmonochromatic triangle contributes two mixed wedges.
+Substituting \eqref{eq:ten-first-cross} and the integer lower bound
+for each binomial yields rows of the form
+\(\sum_{z\in T} f(A_z,j_z)\leq C\). Replace each
+\(j_z\)-dependent contribution by its minimum over the allowed integers.
+For each resulting row or local budget, the checker evaluates the
+score \(14f(A_z)-C\). Its sum over the fourteen actual masks
+would be nonpositive, as would any nonnegative weighted sum
+of rows. An integer certificate gives weights whose joint score
+is strictly positive on every allowed mask of a profile.
+This excludes 98 profiles. The eight survivors appear in
+Table~\ref{tab:ten-profiles}.
+
+\subsection{A second attachment screen}
+
+For three of the surviving profiles, choose an anchor \(a\in T\)
+maximising \(|N_R(a)\cap S|\). Its attachment is a subset of \(S\)
+of size at most six, since \(j_a\geq4\). The automorphism group
+of \(H\) acts on these subsets. Path reversals, cycle rotations
+and reflections, and exchanges of isomorphic components generate
+the action. Relabelling \(S\) sends the anchor mask to a representative
+of its orbit.
+
+After fixing the anchor mask, put \(F=S\cup\{r,a\}\) and
+\(U=T\setminus\{a\}\). For \(z\in U\), write
+\(A=N_R(z)\cap F\), \(p=|A|\), and \(j=d_{R[U]}(z)\).
+Enumerate all subsets of \(F\setminus\{r\}\) with
+\(|A\cap S|\leq|N_R(a)\cap S|\), and all integers in
+\[
+  \max(0,7-p)\leq j\leq\min(12,10-p).
+\]
+The membership of \(a\) in \(A\) remains free.
+For a spine on \(i,i'\in F\), a proposed \(z\) may contribute at
+most one page, subject to the capacity remaining after pages in
+\(F\) are counted. For a crossing spine \(iz\), let \(\rho_i\)
+be the residual page capacity after counting pages in \(F\).
+A negative \(\rho_i\) excludes the attachment. If \(iz\) is red,
+the number of red neighbours of \(i\) in \(U\setminus\{z\}\)
+is at least \(\max(0,7-d_{R[F]}(i))-1\). At least
+\(j+\max(0,7-d_{R[F]}(i))-13\) of these are also red
+neighbours of \(z\). If \(iz\) is blue, at most \(10-d_{R[F]}(i)\)
+vertices of \(U\setminus\{z\}\) are red neighbours of \(i\),
+so at least \(12-j-(10-d_{R[F]}(i))\) are common blue
+neighbours of the spine. Comparing with \(\rho_i\) gives
+\[
+\begin{array}{ll}
+j\leq13-\max(0,7-d_{R[F]}(i))+\rho_i & (iz\ {\rm red}),\\
+j\geq12-(10-d_{R[F]}(i))-\rho_i & (iz\ {\rm blue}).
+\end{array}
+\]
+
+The weighted rows comprise the degree bounds at each \(i\in F\),
+the residual page capacities of the spines in \(F\), and two
+aggregate families. For an attachment \(A\), let \(P(A)\) count
+the monochromatic triangles formed by \(z\) and two vertices of \(F\).
+Put \(L_\ell(p,j)=(2p-12)j+2\ell(12-p)\). The following pairs
+\((f,C)\) encode the inequalities
+\(\sum_{z\in U} f(A_z,j_z)\leq C\).
+\[
+\begin{array}{ll}
+\displaystyle f=L_\ell(p,j)+2P(A)+7p,
+&
+\displaystyle C=9\cdot12\cdot13+12\ell(\ell+1),\\[2pt]
+\displaystyle f=L_\ell(p,j)-3j(12-j)+7j,
+&
+\displaystyle C=18\binom{13}{2}-6\binom{13}{3}+12\ell(\ell+1).
+\end{array}
+\]
+The first inequality sums pages on crossing spines.
+For the second, let \(M_U\) count the monochromatic triangles
+inside \(U\), and \(P_U\) the monochromatic triangles with two
+vertices in \(U\) and one in \(F\). Spines inside \(U\) give
+\(3M_U+P_U\leq9\binom{13}{2}-7e(R[U])\). Here all pages in
+\(F\), including those at \(r\), contribute to \(P_U\).
+Both inequalities follow by applying the analogue of
+\eqref{eq:ten-first-cross} and the integer bound on the convex
+term to \(F,U\). For the second, also substitute
+\(2e(R[U])=\sum j_z\) and the mixed-wedge identity for \(M_U\).
+
+For each fixed anchor the certificate assigns nonnegative
+integer weights to these rows. The checker evaluates the weighted
+sum of \(13f(A,j)-C\) for each permitted \((A,j)\).
+Positive minima for all \(63+15+76=154\) anchor representatives
+exclude the three corresponding profiles.
+
+\subsection{Rooted SAT instances}
+
+Four more profiles are excluded by rooted Boolean formulas.
+Use one Boolean \(x_{uv}\) for each of the 300 unordered pairs,
+with truth denoting red. For each triple and colour, introduce
+a Boolean equivalent to the conjunction of the three literals
+of that colour. For every pair, cap the corresponding red and
+blue triple counts at two and nine. This encodes the page
+conditions exactly.
+
+Each formula fixes \(r=0\), \(S=\{1,\ldots,10\}\) and
+\(T=\{11,\ldots,24\}\), and fixes the full edge pattern on \(S\)
+to a representative of the profile. The vertices other than
+the root have red degree in \([7,10]\). Each \(z\in T\) has
+at least four red neighbours in \(T\) by the page count on \(rz\).
+
+A sequential counter for a list of literals uses auxiliary
+thresholds indexed by prefix length and number of true inputs.
+Its clauses propagate a threshold from the previous prefix
+or from a true current literal and the preceding threshold.
+An input that would exceed the cap is forbidden. Induction
+forces every threshold reached by the actual count, and setting
+the thresholds by their true prefix counts gives an extension
+for every list within the cap. Lower bounds count negated
+inputs. A conditional bound adds the negation of its guard
+to every counter clause.
+
+The formulas impose lexicographic comparisons for transpositions
+of vertices in \(T\). Each such transposition preserves the
+fixed colours. Its first changed edge in the ordered upper triangle
+is represented by the first differing entry of the two incident
+rows, with their common spine omitted. A lexicographically largest
+edge vector in the orbit satisfies every comparison. The
+comparisons use prefix clauses requiring the left bit to be at
+least the right bit whenever the earlier entries agree. The
+exact equal-prefix values extend every edge vector satisfying
+the comparison.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrr}
+\hline
+Root profile & Anchor orbits & Minimum score & LRAT additions\\
+\hline
+\(C_{10}\)       & 63 & \(4\)           & \\
+\(5P_2\)         & 15 & \(3{,}233{,}834\) & \\
+\(3P_2+P_4\)     & 76 & \(1{,}615{,}785\) & \\
+\(3P_1+C_7\)     &    &                  & \(160{,}377\)\\
+\(P_1+P_2+C_7\)  &    &                  & \(38{,}899\)\\
+\(P_1+C_9\)      &    &                  & \(72{,}780\)\\
+\(P_2+C_8\)      &    &                  & \(29{,}362\)\\
+\(2P_1+C_8\)     &    &                  & \\
+\hline
+\end{tabular}
+\caption{The eight profiles surviving the first attachment screen.
+  The last profile is handled by the degree-ten multiplicity cases.}
+\label{tab:ten-profiles}
+\end{table}
+
+\subsection{Degree-ten multiplicity cases}
+
+The preceding exclusions apply to any choice of \(r\).
+Thus every vertex of red degree ten has neighbourhood \(2P_1+C_8\).
+Its ten incident red spines have exactly two zero-page spines
+and eight two-page spines, since the pages of a red spine
+through a vertex lie in that vertex's red neighbourhood.
+Fix the remaining profile at \(0\), with isolated vertices 1 and 2
+and the cycle on \(3,\ldots,10\) in cyclic order.
+
+Extend the rooted formula by a flag \(h_v\) for each vertex
+and \(z_{uv}\) for each spine. The base degree ceiling is
+ten. The bounds \(d(v)\geq10\) under \(h_v\) and \(d(v)\leq9\)
+under \(\neg h_v\) make \(h_v\) equivalent to \(d(v)=10\).
+The clauses for \(z_{uv}\) require it to be equivalent to
+\(x_{uv}\) and the absence of red triangle witnesses on \(uv\).
+If \(\mathcal W\) lists those witnesses, these clauses are
+\(\neg z_{uv}\lor x_{uv}\),
+\(\neg x_{uv}\lor z_{uv}\lor\bigvee_{w\in\mathcal W}w\),
+and \(\neg z_{uv}\lor\neg w\) for each \(w\in\mathcal W\).
+When a red spine meets a flagged vertex and its zero-page
+flag is false, require at least two true witnesses, using one
+guarded disjunction for each witness omitted from the list.
+Any single true witness is omitted by one disjunction, whereas
+any two true witnesses leave one in every disjunction. Use the
+same lower bound on the list of 24 incident zero-page flags,
+together with an upper bound of two, for each flagged vertex.
+The page ceiling then gives exactly eight two-page spines there.
+
+The additional lexicographic comparisons use the 32 permutations
+of \(S\) obtained by exchanging the isolated vertices and
+applying the dihedral symmetries of the cycle. Each fixes \(r\)
+and \(T\) pointwise and preserves the fixed colours. A largest edge
+vector in the orbit under these permutations and those of \(T\)
+satisfies all imposed comparisons. Fixed and unmoved positions
+can be omitted. Both groups preserve the degree and page
+conditions and the number of flagged vertices.
+
+Let \(k=|\{v:d(v)=10\}|\). Since \(h_0\) is true, the case
+\([a,b]\) is encoded by
+\[
+ a-1\leq \sum_{v=1}^{24}h_v\leq b-1 .
+\]
+The six intervals in Table~\ref{tab:ten-intervals} partition the
+integers from 1 through 25. Thus every admissible colouring in
+this branch extends, after relabelling, to a model of one of
+these formulas. This covers all possible red edge counts.
+Specifically, writing \(n_i\) for the number of vertices of
+red degree \(i\) and \(m\) for the number of red edges, we have
+\[
+  2m=225-2n_7-n_8+k .
+\]
+The formulas impose \(k\) and retain all assignments of the
+remaining degrees in \([7,10]\). Those degrees determine the
+edge total.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{rrrr}
+\hline
+Interval for \(k\) & Variables & Clauses & LRAT additions\\
+\hline
+\([1,4]\)   & \(94{,}998\) & \(233{,}056\) & \(181{,}733\)\\
+\([5,9]\)   & \(95{,}358\) & \(233{,}750\) & \(183{,}093\)\\
+\([10,12]\) & \(95{,}370\) & \(233{,}778\) & \(111{,}457\)\\
+\([13,15]\) & \(95{,}373\) & \(233{,}784\) & \(180{,}830\)\\
+\([16,20]\) & \(95{,}369\) & \(233{,}772\) & \(170{,}099\)\\
+\([21,25]\) & \(95{,}018\) & \(233{,}094\) & \(70{,}934\)\\
+\hline
+\end{tabular}
+\caption{Certified refutations for all six intervals of the number
+  of red-degree-ten vertices in the remaining rooted case.}
+\label{tab:ten-intervals}
+\end{table}
+
+The evidence bundle records the DIMACS formulas and their binary,
+positive-hint LRAT refutations. Replay rebuilds each formula,
+compares its hash, and checks that assuming the negation of each
+proposed clause leads to a conflict by unit propagation through
+the indicated live clauses. The empty clause certifies
+unsatisfiability. The preliminary attempt on \([10,15]\)
+reached its time limit. The two certified refutations for
+\([10,12]\) and \([13,15]\) cover that interval. The six
+certificates contain \(898{,}146\) verified additions.
+This eliminates the maximum-red-degree-ten branch.
