@@ -14,13 +14,16 @@ from exact.general import complete_fixed_edges, edge_id, instance, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
-from theory.three_low_sat import (CONFLICTS, PROOF_LIMIT, SECONDS, SEED, controls, digest,
+from theory.three_low_sat import (CONFLICTS, SEED, controls, digest,
                                   interval, proof_control, run_binary_lrat, solver_path)
 from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
 HISTOGRAM = [0, 0, 20, 5]
+PROFILE_INDEX = 2
+SECONDS = 60
+PROOF_LIMIT = 64 << 20
 
 
 def root_permutations(profile):
@@ -51,7 +54,20 @@ def root_permutations(profile):
             yield relabel([*zip(first, second), *zip(second, first)])
 
 
-def root_instance(profile, *, degree_tens=HISTOGRAM[3], root_symmetry=False):
+def full_root_permutations(generators):
+    identity = tuple(range(25))
+    seen = {identity}
+    frontier = [identity]
+    for current in frontier:
+        for generator in generators:
+            composed = tuple(generator[v] for v in current)
+            if composed not in seen:
+                seen.add(composed)
+                frontier.append(composed)
+    return sorted(seen - {identity})
+
+
+def root_instance(profile, *, degree_tens=HISTOGRAM[3], root_symmetry=False, full_stabilizer=False):
     """Fix the root and its induced red neighborhood, then complete all other edges."""
     formula, edges = instance(25, 3, 10, lex=False, degree_cut=False)
     ids = {edge: i for i, edge in enumerate(edges, 1)}
@@ -84,7 +100,18 @@ def root_instance(profile, *, degree_tens=HISTOGRAM[3], root_symmetry=False):
         lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
                          for w in range(1, 25) if w not in (u, v)])
     if root_symmetry:
-        for permutation in root_permutations(profile):
+        generators = list(root_permutations(profile))
+        permutations = generators
+        if full_stabilizer:
+            # Keep the old clauses in their original order, then compare
+            # all other images of the free-edge vector in this group.
+            if profile["profile"] != "P1 P1 C8":
+                raise ValueError("Full closure is limited to the selected 32-element group")
+            group = full_root_permutations(generators)
+            if len(group) != 31:
+                raise ValueError("Unexpected stabilizer order")
+            permutations = generators + [p for p in group if list(p) not in generators]
+        for permutation in permutations:
             if any(fixed.get(tuple(sorted((permutation[u], permutation[v])))) != color
                    for (u, v), color in fixed.items()):
                 raise ValueError("A root permutation moves a fixed color")
@@ -132,7 +159,8 @@ def audit(folder):
             continue
         source = folder / f'profile-{record["index"]:02d}'
         formula, _ = root_instance(profiles[record["index"] - 1], degree_tens=manifest["histogram"][3],
-                                   root_symmetry=record.get("root_symmetry", False))
+                                   root_symmetry=record.get("root_symmetry", False),
+                                   full_stabilizer=record.get("full_stabilizer", False))
         with TemporaryDirectory() as temp:
             cnf = Path(temp) / "formula.cnf"
             formula.write(cnf)
@@ -165,6 +193,7 @@ def run():
         raise RuntimeError("Insufficient disk space for the eight local proofs")
     (out / SPEC.name).write_bytes(SPEC.read_bytes())
     metadata = dict(histogram=HISTOGRAM, root_profiles=8, root_profile_sha256=digest(SPEC),
+                    scheduled_profiles=[PROFILE_INDEX],
                     solver_version=subprocess.check_output([str(solver), "--version"], text=True).strip(),
                     solver_sha256=digest(solver), seed=SEED, controls=controls(), promotion_controls=promotion_control(),
                     proof_control=proof_control(solver), per_profile_conflicts=conflicts,
@@ -173,16 +202,17 @@ def run():
     print('::orx:: {"phase":"verify","step":1,"of":1}', flush=True)
     totals = Counter()
     records = []
-    for index, profile in enumerate(profiles, 1):
+    for index, profile in [(PROFILE_INDEX, profiles[PROFILE_INDEX - 1])]:
         if free_bytes() < RESERVE:
             break
         folder = out / f"profile-{index:02d}"
         folder.mkdir()
-        formula, edges = root_instance(profile, root_symmetry=True)
+        formula, edges = root_instance(profile, root_symmetry=True, full_stabilizer=True)
         cnf = folder / "formula.cnf"
         formula.write(cnf)
         record = dict(index=index, profile=profile["profile"], cnf_sha256=digest(cnf),
-                      variables=formula.variables, clauses=len(formula.clauses), root_symmetry=True)
+                      variables=formula.variables, clauses=len(formula.clauses), root_symmetry=True,
+                      full_stabilizer=True)
         del formula
         record.update(run_binary_lrat(folder, solver, conflicts, PROOF_LIMIT, SECONDS))
         if record["status"] == "SAT":
@@ -193,7 +223,7 @@ def run():
         print(json.dumps({key: record[key] for key in
                           ("index", "profile", "status", "stop_reason", "proof_bytes", "elapsed_seconds")}
                          | {"lrat_replay": record.get("lrat")}), flush=True)
-        print("::orx:: " + json.dumps(dict(phase="completion", step=index, of=8,
+        print("::orx:: " + json.dumps(dict(phase="completion", step=1, of=1,
                                           m=dict(certified_unsat=totals["UNSAT"],
                                                  found_witness=totals["SAT"]))), flush=True)
         if record["status"] == "SAT":
@@ -201,7 +231,7 @@ def run():
     result = dict(metadata, profiles=records, counts=dict(totals),
                   histogram_excluded=totals["UNSAT"] == 8)
     (out / "manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(json.dumps(dict(counts=totals, unvisited=8-len(records), output=str(out))), flush=True)
+    print(json.dumps(dict(counts=totals, unvisited=1-len(records), output=str(out))), flush=True)
 
 
 if __name__ == "__main__":
