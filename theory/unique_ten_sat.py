@@ -1,4 +1,4 @@
-"""Retry the three unresolved histogram-independent degree-ten neighborhoods."""
+"""Test the fixed C8 plus two isolates root using only the book bounds."""
 
 from collections import Counter
 from itertools import combinations
@@ -10,25 +10,50 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from baseline import baseline
-from exact.general import complete_fixed_edges, edge_id, instance, lex_ge
+from exact.general import controls, edge_id, instance, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
-from exact.page_cnf import Formula
-from theory.three_low_sat import (SEED, controls, digest,
-                                  interval, proof_control, run_binary_lrat, solver_path)
+from theory.three_low_sat import SEED, digest, proof_control, run_binary_lrat, solver_path
 from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
-# Profiles 5, 6 and 8 already have separate root-wide counting certificates.
-OPEN_INDICES = (1, 2, 4)
-SECONDS = 60
-CONFLICTS = 300_000
-PROOF_LIMIT = 64 << 20
+OPEN_INDICES = (2,)
+SECONDS = 180
+CONFLICTS = 1_000_000
+PROOF_LIMIT = 192 << 20
+
+
+def root_group(f, edges, profile):
+    ids = {e:i for i,e in enumerate(edges,1)}
+    colored = set(map(tuple,profile["red_inside"]))
+    seen = set()
+    for swap in (False,True):
+        for shift in range(8):
+            for sign in (-1,1):
+                perm = list(range(25))
+                if swap:
+                    perm[1],perm[2] = 2,1
+                for i in range(8):
+                    perm[3+i] = 3+(shift+sign*i)%8
+                assert tuple(perm) not in seen
+                seen.add(tuple(perm))
+                assert {tuple(sorted((perm[i],perm[j]))) for i,j in colored}==colored
+                moved = []
+                for (u,v),edge in ids.items():
+                    if u==0 or v<=10:
+                        continue
+                    image = edge_id(ids,perm[u],perm[v])
+                    if image!=edge:
+                        moved.append((edge,image))
+                lex_ge(f,moved)
+    assert len(seen)==32
 
 
 def root_instance(profile):
     """Fix the root and its induced red neighborhood, then complete all other edges."""
+    if profile["profile"]!="P1 P1 C8":
+        raise ValueError("The label symmetry requires the eight-cycle root")
     formula, edges = instance(25, 3, 10, lex=False, degree_cut=False)
     ids = {edge: i for i, edge in enumerate(edges, 1)}
     red = set(map(tuple, profile["red_inside"]))
@@ -39,41 +64,26 @@ def root_instance(profile):
     for edge, value in fixed.items():
         formula.clause(ids[edge] if value else -ids[edge])
 
-    for u in range(1, 25):
-        neighbors = [edge_id(ids, u, v) for v in range(25) if v != u]
-        interval(formula, neighbors, 7, 10)
-        if u > 10:
-            # On blue spine (0,u), at most nine of the other 13 outside
-            # vertices can be blue neighbors of u.
-            outer = [edge_id(ids, u, v) for v in range(11, 25) if v != u]
-            interval(formula, outer, 4, len(outer))
-
     # All swaps among the fourteen blue neighbors preserve the fixed colors.
     for u, v in combinations(range(11, 25), 2):
         lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
                          for w in range(1, 25) if w not in (u, v)])
+    root_group(formula,edges,profile)
     return formula, edges
 
 
-def interval_control():
-    formula = Formula(5)
-    interval(formula, [1, 2, 3, 4, 5], 2, 4)
-    for mask in range(32):
-        if complete_fixed_edges(formula, range(5), mask) != (2 <= mask.bit_count() <= 4):
-            raise ValueError("Degree interval encoding failed its truth-table check")
-    return 32
-
-
-def verify_model(folder, edges):
+def verify_model(folder, edges, profile):
     model = (folder / "model.out").read_text().splitlines()
     positives = {int(x) for line in model if line.startswith("v ")
                  for x in line.split()[1:] if int(x) > 0}
     red = [edge for i, edge in enumerate(edges, 1) if i in positives]
     graph = {"n": 25, "red_edges": red}
-    degrees = [sum(u in edge for edge in red) for u in range(25)]
     result = evaluate(graph, 3, 10)
-    if degrees[0] != 10 or min(degrees) < 7 or max(degrees) != 10 or result["violated_spines"]:
-        raise ValueError("The decoded witness fails the degree or page checks")
+    root_neighbors = {v for u,v in red if u==0}
+    red_inside = {(u,v) for u,v in red if u in root_neighbors and v in root_neighbors}
+    if (root_neighbors!=set(range(1,11)) or red_inside!=set(map(tuple,profile["red_inside"]))
+            or result["violated_spines"]):
+        raise ValueError("The decoded witness fails its fixed-root or book check")
     (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
     return result
 
@@ -114,15 +124,16 @@ def run():
     scheduled = [(i, profiles[i - 1]) for i in OPEN_INDICES]
     conflicts = CONFLICTS
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
-           / "batch-degree-ten-sat" / os.environ["ORX_RUN_ID"])
+           / "direct-book-only-c8" / os.environ["ORX_RUN_ID"])
     out.mkdir(parents=True)
     if shutil.disk_usage(out).free < 512 << 20:
-        raise RuntimeError("Insufficient disk space for the eight local proofs")
+        raise RuntimeError("Insufficient disk space for the CNF and proof")
     (out / SPEC.name).write_bytes(SPEC.read_bytes())
-    metadata = dict(degree_range=[7, 10], root_profiles=8, scheduled_profiles=list(OPEN_INDICES),
+    metadata = dict(nonroot_degrees_unrestricted=True, red_pages=2, blue_pages=9,
+                    fixed_edges=69, root_automorphisms=32, scheduled_profiles=list(OPEN_INDICES),
                     root_profile_sha256=digest(SPEC),
                     solver_version=subprocess.check_output([str(solver), "--version"], text=True).strip(),
-                    solver_sha256=digest(solver), seed=SEED, controls=controls(), interval_controls=interval_control(),
+                    solver_sha256=digest(solver), seed=SEED, controls=controls(),
                     proof_control=proof_control(solver), per_profile_conflicts=conflicts,
                     per_profile_seconds=SECONDS, per_profile_proof_bytes=PROOF_LIMIT)
     print(json.dumps(metadata), flush=True)
@@ -142,7 +153,7 @@ def run():
         del formula
         record.update(run_binary_lrat(folder, solver, conflicts, PROOF_LIMIT, SECONDS))
         if record["status"] == "SAT":
-            record["verification"] = verify_model(folder, edges)
+            record["verification"] = verify_model(folder, edges,profile)
         (folder / "result.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
         records.append(record)
         totals[record["status"]] += 1
