@@ -9,8 +9,10 @@ open RamseyCNF
 
 example (a : Nat → Bool) (h : lexGood a [(1,1),(2,4),(3,3),(4,2)]) : lexGood a [(2,4)] := by
   apply lexGood_of_compressed a _ _ _ _ _ _ h
-  · decide
-  · decide
+  · unfold InEdgeOrder
+    decide
+  · unfold InEdgeOrder
+    decide
   · intro p hp
     have equal : p = (2,4) := by simpa using hp
     simp [equal]
