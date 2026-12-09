@@ -1,5 +1,6 @@
 """Deterministic verifier controls followed by a K11,11 witness for B3 vs B10."""
 import json
+import os
 from itertools import combinations
 from verifier import evaluate
 
@@ -39,5 +40,7 @@ if __name__ == "__main__":
     result = baseline()
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))
     print('::orx:: {"phase":"verify","step":1,"of":1,"m":{"witness_order":22,"violated_spines":0}}')
-    from theory.min_degree import run
+    if not os.environ.get('ORX_RUN_ID'):
+        raise SystemExit(0)
+    from theory.replay_minimum_labelled import run
     run()
