@@ -48,6 +48,8 @@ struct Graph {
     int limits[2];  // Blue, red.
     int minimum_degree = 0;
     int maximum_degree;
+    int minimum_red_edges = 0;
+    int red_edges = 0;
     Mask full;
     std::array<Mask, max_order> red{};
     std::vector<std::pair<int, int>> edges;
@@ -79,6 +81,7 @@ struct Graph {
     }
 
     void toggle(int u, int v) {
+        red_edges += is_red(u, v) ? -1 : 1;
         red[u] ^= Mask{1} << v;
         red[v] ^= Mask{1} << u;
     }
@@ -152,12 +155,13 @@ struct Graph {
         score = flip.score;
     }
 
-    bool allowed(int edge) const {
+    bool allowed(int edge, bool replace_removed_edge = false) const {
         if (locked[edge]) return false;
         const auto endpoints = edges[edge];
         const int u = count(red[endpoints.first]);
         const int v = count(red[endpoints.second]);
-        return is_red(edge) ? u > minimum_degree && v > minimum_degree
+        return is_red(edge) ? u > minimum_degree && v > minimum_degree &&
+                              (replace_removed_edge || red_edges > minimum_red_edges)
                             : u < maximum_degree && v < maximum_degree;
     }
 
@@ -278,11 +282,12 @@ Graph start(Random& random, int order, const std::string& kind, const std::strin
 Graph rooted_start(const std::string& colors, const std::string& locks, int minimum, int maximum) {
     Graph graph(25, 2, 9);
     if (colors.size() != graph.edges.size() || locks.size() != graph.edges.size() ||
-        (maximum != 9 && maximum != 10) || minimum != (maximum == 9 ? 7 : 6)) {
+        (maximum != 9 && maximum != 10) || minimum != (maximum == 9 ? 8 : 6)) {
         throw std::runtime_error("Invalid rooted start parameters");
     }
     graph.minimum_degree = minimum;
     graph.maximum_degree = maximum;
+    graph.minimum_red_edges = maximum == 9 ? 109 : 0;
     for (std::size_t edge = 0; edge < graph.edges.size(); ++edge) {
         if ((colors[edge] != '0' && colors[edge] != '1') ||
             (locks[edge] != '0' && locks[edge] != '1')) {
@@ -296,6 +301,9 @@ Graph rooted_start(const std::string& colors, const std::string& locks, int mini
         if (degree < minimum || degree > maximum || (v == 0 && degree != maximum)) {
             throw std::runtime_error("Rooted start violates degree constraints");
         }
+    }
+    if (graph.red_edges < graph.minimum_red_edges) {
+        throw std::runtime_error("Rooted start has too few red edges");
     }
     graph.initialize();
     return graph;
@@ -390,12 +398,14 @@ void search(Graph graph, Random& random, int steps, int max_seconds, const std::
         Score chosen;
         for (int attempt = 0; attempt < (tabu ? 12 : 1); ++attempt) {
             const int edge = graph.propose(random);
-            if (!graph.allowed(edge)) continue;
+            const bool paired_only = !graph.allowed(edge);
+            if (paired_only && !(rewire && graph.is_red(edge) && graph.allowed(edge, true))) continue;
             const auto flip = graph.preview(edge);
             Rewire move{-1, flip.score};
-            if (rewire && graph.is_red(edge) && pick(random, 2) == 0) {
+            if (rewire && graph.is_red(edge) && (paired_only || pick(random, 2) == 0)) {
                 move = preview_rewire(graph, edge, flip, random);
             }
+            if (paired_only && move.second < 0) continue;
             const bool taboo = taboo_until[edge] > step ||
                                (move.second >= 0 && taboo_until[move.second] > step);
             if (taboo && move.score >= best) continue;

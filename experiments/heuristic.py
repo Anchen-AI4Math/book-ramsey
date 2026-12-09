@@ -21,6 +21,8 @@ RESERVE = 2 * 1024 * MIB
 MEMORY_LIMIT = 512 * MIB
 ORDER = 25
 PAIRS = tuple(combinations(range(ORDER), 2))
+# Prior count and outer-anchor experiments reported these fixed roots excluded.
+SKIPPED_BRANCHES = {6, 22, 23, 25}
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,8 @@ class RootedStart:
             degrees[v] += 1
         if min(degrees) < self.minimum or max(degrees) != self.maximum or degrees[0] != self.maximum:
             raise RuntimeError(f"Candidate violated branch {self.index} degree constraints")
+        if self.maximum == 9 and len(edges) < 109:
+            raise RuntimeError(f"Candidate violated branch {self.index} red edge count")
 
 
 def windows_limits():
@@ -208,9 +212,12 @@ def rooted_starts():
     if sorted(row["branch"] for row in rows) != list(range(1, 26)):
         raise RuntimeError("Expected one start per rooted branch")
     print(json.dumps({"rooted_branch_source_sha256": data["branch_list_sha256"],
-                      "branches": len(rows)}), flush=True)
+                      "branches": len(rows) - len(SKIPPED_BRANCHES),
+                      "skipped_branches": sorted(SKIPPED_BRANCHES)}), flush=True)
     starts = []
     for row in rows:
+        if row["branch"] in SKIPPED_BRANCHES:
+            continue
         graph = row["graph"]
         raw = (json.dumps(graph, separators=(",", ":")) + "\n").encode("ascii")
         if hashlib.sha256(raw).hexdigest() != row["source_sha256"]:
@@ -225,12 +232,53 @@ def rooted_starts():
         if len(PAIRS) - len(fixed) != row["free_edge_count"]:
             raise RuntimeError("Wrong rooted branch free edge count")
         edges = {tuple(edge) for edge in graph["red_edges"]}
-        start = RootedStart(row["branch"], row["profile"], 7 if maximum == 9 else 6, maximum,
+        if maximum == 9:
+            normalize_degree_nine(edges, fixed)
+            graph = {"n": ORDER, "red_edges": sorted(edges)}
+        start = RootedStart(row["branch"], row["profile"], 8 if maximum == 9 else 6, maximum,
                             red, blue, "".join("1" if e in edges else "0" for e in PAIRS),
                             "".join("1" if e in fixed else "0" for e in PAIRS))
         start.check(graph)
         starts.append(start)
     return starts
+
+
+def normalize_degree_nine(edges, fixed):
+    degrees = [0] * ORDER
+    for u, v in edges:
+        degrees[u] += 1
+        degrees[v] += 1
+    while min(degrees) < 8 or len(edges) < 109:
+        needy = min(degrees) < 8
+        choices = [(u, v) for u, v in PAIRS if degrees[u] < 9 and degrees[v] < 9
+                   and (not needy or min(degrees[u], degrees[v]) < 8)]
+        choices.sort(key=lambda edge: (sum(degrees[w] for w in edge), edge))
+        unavailable = edges | fixed
+        for u, v in choices:
+            if (u, v) not in unavailable:
+                edges.add((u, v))
+                break
+        else:
+            u, v = augment_degree_nine(edges, fixed, choices)
+        degrees[u] += 1
+        degrees[v] += 1
+
+
+def augment_degree_nine(edges, fixed, choices):
+    unavailable = edges | fixed
+    removed = sorted(edges - fixed)
+    for u, v in choices:
+        for a, b in removed:
+            if u in (a, b) or v in (a, b):
+                continue
+            for first, second in ((a, b), (b, a)):
+                left = tuple(sorted((u, first)))
+                right = tuple(sorted((v, second)))
+                if left not in unavailable and right not in unavailable:
+                    edges.remove((a, b))
+                    edges.update((left, right))
+                    return u, v
+    raise RuntimeError("Cannot reach the degree-nine start bounds with free-edge augmentations")
 
 
 def run_search(exe, output, available, cases, smoke):
@@ -311,7 +359,7 @@ def run(smoke=False):
                        check=True, timeout=30)
         subprocess.run([str(exe), "check"], check=True, timeout=15)
         starts = rooted_starts()
-        cases = [starts[16], starts[20]] if smoke else starts
+        cases = [start for start in starts if start.index in (1, 21)] if smoke else starts
         report("build", 1, 1)
         output = scratch / "smoke" if smoke else Path("heuristic-output")
         run_search(exe, output, available, cases, smoke)
