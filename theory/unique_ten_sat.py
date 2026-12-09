@@ -14,7 +14,7 @@ from exact.general import complete_fixed_edges, edge_id, instance, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
-from theory.three_low_sat import (CONFLICTS, SECONDS, SEED, controls, digest,
+from theory.three_low_sat import (CONFLICTS, SEED, controls, digest,
                                   interval, proof_control, run_binary_lrat, solver_path)
 from verifier import evaluate
 
@@ -24,6 +24,7 @@ HISTOGRAM = [0, 0, 22, 3]
 TARGET_INDEX = 2
 ORIGINAL_CNF = "5ce347f695578043c6ae4b72edfb063162eb3e74c23608246cb026c24519607b"
 PROOF_LIMIT = 64 << 20
+SECONDS = 60
 
 
 def root_instance(profile):
