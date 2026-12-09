@@ -110,7 +110,8 @@ midpoint, whose two low red neighbors are already common to the pair.
 The single-attachment triangle class with multiplicities
 $(4,6,6,0,6,0,0,0)$ is assigned to a separate search. The completion
 driver for the other six classes is [three_low_sat.py](three_low_sat.py).
-The initial managed run schedules attachment class 1 only.
+Each managed run schedules a single attachment class and stores its
+index in the manifest alongside the certificate.
 From the checkout, run its controls with
 
     python -m theory.three_low_sat --controls

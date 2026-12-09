@@ -26,7 +26,7 @@ CONFLICTS = 150_000
 SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
-SCHEDULED_CASE = 1
+SCHEDULED_CASE = 2
 
 
 def bound(formula, literals, maximum, condition=None):
