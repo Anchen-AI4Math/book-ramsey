@@ -57,7 +57,7 @@ theorem common_eq_window (G : SimpleGraph (Fin 25)) (u v : Fin 25) (base width :
   let bits := fun i => (mask G u base width).testBit i && (mask G v base width).testBit i
   let chosen := ((List.range width).filter bits).toFinset
   have sel {i : Nat} : i ∈ chosen ↔ i < width ∧ bits i = true := by
-    simp [chosen, List.mem_filter, List.mem_range]
+    simp [chosen, List.mem_range]
   have agree (i : Nat) (hi : i < width) :
       bits i = true ↔ G.Adj u ⟨base+i, by omega⟩ ∧ G.Adj v ⟨base+i, by omega⟩ := by
     simp only [bits, Bool.and_eq_true, mask_bit hi endpt]
@@ -96,15 +96,15 @@ theorem mask_common_cap {G : SimpleGraph (Fin 25)} (caps : PageCaps 3 10 G)
   rw [common_eq_window G u v 1 8 (by decide), common_eq_window G u v 9 16 (by decide)]
   have ring : window G u v 1 8 =
       (commonPages G u v).filter (fun w => 0 < w.val ∧ w.val < 9) := by
-    ext w
-    simp only [window, Finset.mem_filter]
-    omega
+    apply Finset.ext
+    intro w
+    simp only [window, Finset.mem_filter] <;> exact Iff.rfl
   have outer : window G u v 9 16 =
       (commonPages G u v).filter (fun w => 9 ≤ w.val) := by
-    ext w
+    apply Finset.ext
+    intro w
     simp only [window, Finset.mem_filter]
-    have := w.isLt
-    omega
+    exact ⟨fun h => ⟨h.1, h.2.1⟩, fun h => ⟨h.1, h.2, w.isLt⟩⟩
   rw [ring, outer]
   exact ring_exterior_cap caps different du dv root
 
