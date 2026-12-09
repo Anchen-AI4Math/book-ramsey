@@ -166,7 +166,7 @@ if __name__ == "__main__":
     parser.add_argument("--audit", type=Path)
     arguments = parser.parse_args()
     if arguments.audit is None:
-        from verification.canonical_graph_atoms import run as independent_audit
-        independent_audit(compile_kernel=True)
+        from verification.lean_platform_page_counters import run as independent_audit
+        independent_audit()
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))
