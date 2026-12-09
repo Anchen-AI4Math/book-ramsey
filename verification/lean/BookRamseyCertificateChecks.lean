@@ -1,9 +1,6 @@
 module
 
-public import BookRamseyCertificate
-import all Std.Tactic.BVDecide.LRAT.Checker
-import all Std.Tactic.BVDecide.LRAT.Internal.CompactLRATChecker
-import all Std.Tactic.BVDecide.LRAT.Internal.Convert
+public import BookRamseyPageCertificate
 
 public section
 
@@ -13,45 +10,54 @@ open LeapsInBounds.BookRamsey.Certificate
 
 namespace LeapsInBounds.BookRamsey.CertificateChecks
 
-@[expose] def unit (x : Nat) (positive : Bool) : CNF.Clause Nat :=
-  [(x, positive)]
+@[expose] def opposite : CNF Nat := (CNF.empty.add [(0, true)]).add [(0, false)]
+@[expose] def compatible : CNF Nat := (CNF.empty.add [(0, true)]).add [(1, false)]
+@[expose] def square : CNF Nat :=
+  (((CNF.empty.add [(0, true), (1, true)]).add [(0, true), (1, false)]).add
+    [(0, false), (1, true)]).add [(0, false), (1, false)]
 
-@[expose] def opposite : CNF Nat := (CNF.empty.add (unit 0 true)).add (unit 0 false)
-@[expose] def compatible : CNF Nat := (CNF.empty.add (unit 0 true)).add (unit 1 false)
-@[expose] def emptyProof : Array LRAT.IntAction := #[.addEmpty 3 #[1, 2]]
+theorem opposite_unsat : opposite.Unsat := by
+  intro a
+  cases h : a 0 <;> simp [opposite, CNF.Clause.eval, h]
 
-/-- All four binary clauses, with no initial unit to propagate. -/
-@[expose] def square : CNF Nat := ⟨#[
-  [(0, true), (1, true)], [(0, true), (1, false)],
-  [(0, false), (1, true)], [(0, false), (1, false)]]⟩
+theorem square_unsat : square.Unsat := by
+  intro a
+  cases h : a 0 <;> cases k : a 1 <;> simp [square, CNF.Clause.eval, h, k]
 
-set_option maxRecDepth 4096 in
-theorem opposite_checked : LRAT.check emptyProof opposite = true := by decide +kernel
-
-set_option maxRecDepth 4096 in
-theorem compatible_rejected : LRAT.check emptyProof compatible = false := by decide +kernel
-
-set_option maxRecDepth 4096 in
-theorem nonunit_hint_rejected :
-    LRAT.check #[.addEmpty 5 #[1]] square = false := by decide +kernel
-
-/-- This imported application is closed, including the check equality. -/
+/-- A closed semantic refutation can be consumed directly. -/
 theorem opposite_has_no_assignment : ¬ ∃ a, opposite.Sat a :=
-  excludes_of_lrat id opposite_checked
+  excludes_of_unsat id opposite_unsat
 
--- Exercise both directions of the partition at a boundary between archived proofs.
+/-- The standard checker rejects every proposed proof for these compatible units. -/
+theorem compatible_rejected (p : Array LRAT.IntAction) : LRAT.check p compatible = false := by
+  cases hc : LRAT.check p compatible with
+  | false => rfl
+  | true =>
+    have model : compatible.Sat (fun n => n == 0) := by
+      simp [compatible, CNF.Sat, CNF.Clause.eval]
+    exact False.elim (excludes_of_lrat (P := compatible.Sat (fun n => n == 0))
+      (fun h => ⟨_, h⟩) hc model)
+
+/-- A proof with no actions is rejected even for this unsatisfiable input. -/
+theorem empty_trace_rejected : LRAT.check #[] square = false := by decide +kernel
+
 theorem count_twelve : InDegreeTenInterval 2 12 ∧ ¬ InDegreeTenInterval 3 12 := by decide
 theorem count_thirteen : InDegreeTenInterval 3 13 ∧ ¬ InDegreeTenInterval 2 13 := by decide
 
 #print axioms LeapsInBounds.BookRamsey.Certificate.sat_iff_clauses
+#print axioms LeapsInBounds.BookRamsey.Certificate.excludes_of_unsat
 #print axioms LeapsInBounds.BookRamsey.Certificate.excludes_of_lrat
+#print axioms LeapsInBounds.BookRamsey.Certificate.excludes_cover_of_unsat
 #print axioms LeapsInBounds.BookRamsey.Certificate.excludes_cover
 #print axioms LeapsInBounds.BookRamsey.Certificate.degreeTen_partition
+#print axioms LeapsInBounds.BookRamsey.Certificate.excludes_degreeTen_of_unsat
 #print axioms LeapsInBounds.BookRamsey.Certificate.excludes_degreeTen
-#print axioms opposite_checked
-#print axioms compatible_rejected
-#print axioms nonunit_hint_rejected
+#print axioms LeapsInBounds.BookRamsey.Certificate.excludes_triangle_counter
+#print axioms opposite_unsat
+#print axioms square_unsat
 #print axioms opposite_has_no_assignment
+#print axioms compatible_rejected
+#print axioms empty_trace_rejected
 #print axioms count_twelve
 #print axioms count_thirteen
 
