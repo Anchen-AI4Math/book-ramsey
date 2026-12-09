@@ -133,3 +133,7 @@ From the checkout, run its controls with
 To regenerate the reported CNFs and replay their proofs, use
 
     python -m theory.three_low_sat --audit RUN_FOLDER
+
+The final two cycle subcases use binary LRAT to reduce proof size.
+The manifest records the proof format, and both encodings use the same
+positive-hint LRAT checker. Binary proof records are read as a stream.

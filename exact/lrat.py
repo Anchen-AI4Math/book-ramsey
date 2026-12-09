@@ -33,32 +33,76 @@ def read_cnf(path):
     return header[0], clauses
 
 
-def replay(cnf, proof):
+def text_steps(stream):
+    for line in stream:
+        if not line.strip() or line.startswith("c"):
+            continue
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] == "d":
+            if fields[-1] != "0":
+                raise ValueError("Malformed LRAT deletion")
+            yield int(fields[0]), None, list(map(int, fields[2:-1]))
+            continue
+        row = list(map(int, fields))
+        clause_id = row[0]
+        split = row.index(0, 1)
+        if row[-1] != 0 or len(row) < split + 3:
+            raise ValueError(f"Malformed LRAT step {clause_id}")
+        yield clause_id, tuple(row[1:split]), row[split + 1:-1]
+
+
+def binary_values(stream):
+    values = []
+    while True:
+        value = 0
+        for shift in range(0, 64, 7):
+            data = stream.read(1)
+            if not data:
+                raise ValueError("Truncated binary LRAT record")
+            byte = data[0]
+            value |= (byte & 127) << shift
+            if byte < 128:
+                break
+        else:
+            raise ValueError("Overlong binary LRAT integer")
+        if not value:
+            return values
+        if value == 1:
+            raise ValueError("Negative zero in binary LRAT")
+        magnitude = value >> 1
+        values.append(-magnitude if value & 1 else magnitude)
+
+
+def binary_steps(stream, initial):
+    last = initial
+    while tag := stream.read(1):
+        if tag == b"a":
+            last, *literals = binary_values(stream)
+            yield last, tuple(literals), binary_values(stream)
+        elif tag == b"d":
+            yield last, None, binary_values(stream)
+        else:
+            raise ValueError(f"Unexpected binary LRAT record {tag!r}")
+
+
+def replay(cnf, proof, *, binary=False):
     variables, clauses = read_cnf(cnf)
     initial = len(clauses) - 1
     additions = 0
     empty = False
-    with proof.open(encoding="ascii") as stream:
-        for line in stream:
-            if not line.strip() or line.startswith("c"):
-                continue
-            fields = line.split()
-            if len(fields) >= 3 and fields[1] == "d":
-                if int(fields[0]) != len(clauses) - 1 or fields[-1] != "0":
+    with proof.open("rb" if binary else "r", encoding=None if binary else "ascii") as stream:
+        steps = binary_steps(stream, initial) if binary else text_steps(stream)
+        for clause_id, clause, hints in steps:
+            if clause is None:
+                if clause_id != len(clauses) - 1:
                     raise ValueError("Malformed LRAT deletion")
-                for item in fields[2:-1]:
-                    index = int(item)
+                for index in hints:
                     if not 0 < index < len(clauses) or clauses[index] is None:
                         raise ValueError(f"Invalid deleted clause {index}")
                     clauses[index] = None
                 continue
-            row = list(map(int, fields))
-            clause_id = row[0]
-            split = row.index(0, 1)
-            if clause_id != len(clauses) or row[-1] != 0 or len(row) < split + 3:
+            if clause_id != len(clauses) or not hints:
                 raise ValueError(f"Malformed LRAT step {clause_id}")
-            clause = tuple(row[1:split])
-            hints = row[split + 1:-1]
             if any(abs(lit) > variables for lit in clause):
                 raise ValueError(f"Invalid derived variable at {clause_id}")
             assigned = {-lit for lit in clause}
@@ -90,5 +134,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cnf", type=Path)
     parser.add_argument("proof", type=Path)
+    parser.add_argument("--binary", action="store_true")
     arguments = parser.parse_args()
-    print("VERIFIED UNSAT", replay(arguments.cnf, arguments.proof))
+    print("VERIFIED UNSAT", replay(arguments.cnf, arguments.proof, binary=arguments.binary))

@@ -28,7 +28,7 @@ SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
 SCHEDULED_CASE = 2
-SCHEDULED_SUBCASES = (5, 6, 7, 8)
+SCHEDULED_SUBCASES = (7, 8)
 
 
 def bound(formula, literals, maximum, condition=None):
@@ -286,13 +286,13 @@ def proof_control(solver):
         proof = Path(temp) / "conflict.lrat"
         cnf.write_text("p cnf 1 2\n1 0\n-1 0\n", encoding="ascii")
         result = subprocess.run(
-            [str(solver), "--plain", "--lrat", "--no-binary", str(cnf), str(proof)],
+            [str(solver), "--plain", "--lrat", "--binary", str(cnf), str(proof)],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             timeout=10,
         )
         if result.returncode != 20:
             raise RuntimeError("Local solver did not certify the contradictory unit clauses")
-        return replay(cnf, proof)
+        return replay(cnf, proof, binary=True)
 
 
 def decode_model(case, edges, model):
@@ -328,9 +328,10 @@ def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subc
     formula.write(cnf)
     record = dict(case=case["index"], subcase=subcase, low_graph=case["low_graph"],
                   attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
-                  variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf))
+                  variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf),
+                  binary_lrat=True)
     del formula
-    args = [str(solver), "--plain", "--lrat", "--no-binary", "--no-colors", f"--seed={SEED}",
+    args = [str(solver), "--plain", "--lrat", "--binary", "--no-colors", f"--seed={SEED}",
             "-c", str(conflict_limit), "-w", str(model), str(cnf), str(proof)]
     start = monotonic()
     reason = "solver"
@@ -358,7 +359,7 @@ def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subc
                   elapsed_seconds=round(monotonic() - start, 3), command=args,
                   proof_bytes=proof.stat().st_size if proof.exists() else 0)
     if child.returncode == 20:
-        record.update(status="UNSAT", lrat=replay(cnf, proof), proof_sha256=digest(proof))
+        record.update(status="UNSAT", lrat=replay(cnf, proof, binary=True), proof_sha256=digest(proof))
     elif child.returncode == 10:
         graph, result = decode_model(case, edges, model)
         (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
@@ -389,7 +390,7 @@ def audit(folder):
                 raise ValueError(f'Case {case["index"]} did not reproduce')
             if digest(source / "proof.lrat") != record["proof_sha256"]:
                 raise ValueError(f'Case {case["index"]} has a different proof')
-            proof = replay(check, source / "proof.lrat")
+            proof = replay(check, source / "proof.lrat", binary=record.get("binary_lrat", False))
             if proof != record["lrat"]:
                 raise ValueError(f'Case {case["index"]} replay totals changed')
             additions += proof["lrat_additions"]
