@@ -48,7 +48,7 @@ def edge_id(ids, u, v):
     return ids[min(u, v), max(u, v)]
 
 
-def instance(n, red, blue, lex=True, degree_cut=True):
+def instance(n, red, blue, lex=True, degree_cut=True, *, red_page_literals=None):
     if n < 1 or min(red, blue) < 1:
         raise ValueError("Order and book sizes must be positive")
     edges = list(itertools.combinations(range(n), 2))
@@ -65,6 +65,8 @@ def instance(n, red, blue, lex=True, degree_cut=True):
                 formula.clause(-triangle, sign * edge)
                 incident[edge].append(triangle)
     for edge in range(1, len(edges) + 1):
+        if red_page_literals is not None:
+            red_page_literals[edges[edge - 1]] = red_triangles[edge]
         at_most(formula, red_triangles[edge], red - 1)
         at_most(formula, blue_triangles[edge], blue - 1)
     if degree_cut and n >= 23 and (red, blue) == (3, 10):

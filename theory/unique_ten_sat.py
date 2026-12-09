@@ -27,9 +27,10 @@ CONFLICTS = 300_000
 PROOF_LIMIT = 64 << 20
 
 
-def root_instance(profile):
+def root_instance(profile, *, red_page_literals=None):
     """Fix the root and its induced red neighborhood, then complete all other edges."""
-    formula, edges = instance(25, 3, 10, lex=False, degree_cut=False)
+    formula, edges = instance(25, 3, 10, lex=False, degree_cut=False,
+                              red_page_literals=red_page_literals)
     ids = {edge: i for i, edge in enumerate(edges, 1)}
     red = set(map(tuple, profile["red_inside"]))
     fixed = {edge: edge in red for edge in combinations(range(1, 11), 2)}
@@ -166,6 +167,7 @@ if __name__ == "__main__":
     parser.add_argument("--audit", type=Path)
     arguments = parser.parse_args()
     if arguments.audit is None:
-        run()
+        from theory.all_ten_pages import main
+        main()
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))
