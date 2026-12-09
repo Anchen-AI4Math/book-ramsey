@@ -26,7 +26,7 @@ SOURCE_RANGES = (RAMSEY_FILES / "lean-earlier-ten-ranges" /
 SOURCE_RANGES_SHA = "9b03bb445987f672092bbd26ce672d65a8da0c30f6d0086b7f5a5b89dc13e18e"
 
 
-def read_axioms(output):
+def read_axioms(output, expected=THEOREMS):
     pattern = r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)"
     result = {}
     for name, values in re.findall(pattern, output):
@@ -34,7 +34,7 @@ def read_axioms(output):
         if set(deps) - AXIOMS:
             raise ValueError(f"Unexpected axiom in {name}: {deps}")
         result[name] = deps
-    if {name.split(".")[-1] for name in result} != THEOREMS:
+    if {name.split(".")[-1] for name in result} != expected:
         raise ValueError(f"Incomplete kernel axiom report: {list(result)}")
     return result
 
