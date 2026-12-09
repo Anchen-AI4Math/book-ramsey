@@ -19,9 +19,9 @@ from verifier import evaluate
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
 OPEN_INDICES = (2,)
-SECONDS = 180
+SECONDS = 60
 CONFLICTS = 1_000_000
-PROOF_LIMIT = 192 << 20
+PROOF_LIMIT = 64 << 20
 
 
 def root_group(f, edges, profile):
@@ -113,7 +113,7 @@ def audit(folder):
 
 
 def run():
-    limits = restrict(memory_mib=512, minimum_mib=300)
+    limits = restrict(memory_mib=64, minimum_mib=64)
     print(json.dumps(limits), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}', flush=True)
     print("Baseline:", json.dumps(baseline()), flush=True)
