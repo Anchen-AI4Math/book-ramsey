@@ -54,22 +54,24 @@ theorem notLex_of_bad (a : Nat → Bool) (pairs : List EdgePair)
 
 /-- Every changed full comparison occurs in the shortened list in one of
 the two orientations. Its representative must be at least as early. -/
-def CoveredComparisons (full short : List EdgePair) : Prop :=
-  ∀ p ∈ full, p.1 = p.2 ∨
+def CoveredComparisons (a : Nat → Bool) (full short : List EdgePair) : Prop :=
+  ∀ p ∈ full, a p.1 = a p.2 ∨
     ∃ q ∈ short, q.1 ≤ p.1 ∧ (p = q ∨ p = (q.2,q.1))
 
 theorem lexGood_of_compressed (a : Nat → Bool) (full short : List EdgePair)
     (fullOrder : InEdgeOrder full) (shortOrder : InEdgeOrder short)
-    (contained : ∀ p ∈ short, p ∈ full) (covered : CoveredComparisons full short)
+    (contained : ∀ p ∈ short, p ∈ full) (covered : CoveredComparisons a full short)
     (good : lexGood a full) : lexGood a short := by
   classical
-  by_contra h
+  by_cases h : lexGood a short
+  · exact h
+  exfalso
   obtain ⟨p, hp, left, right, earlier⟩ := bad_of_notLex a short shortOrder h
   apply notLex_of_bad a full fullOrder p ?_ good
   refine ⟨contained p hp,left,right,?_⟩
   intro q hq hless
   rcases covered q hq with equal | ⟨p', hp', before, same | reverse⟩
-  · rw [equal]
+  · exact equal
   · rw [same]
     exact earlier p' hp' (Nat.lt_of_le_of_lt before hless)
   · rw [reverse]

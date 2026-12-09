@@ -21,15 +21,16 @@ MODULES = ("RamseyCNFBridge", "RamseyStructuralCNF", "RamseyLexIntervalCNF", "Ra
 EXPORTS = ("bad_of_notLex", "notLex_of_bad", "lexGood_of_compressed", "simultaneous_lex")
 
 
-def validate_compression(full, short):
+def validate_compression(full, short, fixed):
     if any(short[i][0] >= short[i+1][0] for i in range(len(short)-1)):
         raise ValueError("Shortened comparison is out of edge order")
     slots = set(short)
     if not slots.issubset(full):
         raise ValueError("Shortened comparison does not belong to the edge permutation")
     for e, image in full:
-        if e != image and (e, image) not in slots and (
-                image > e or (image, e) not in slots):
+        if e == image or (e in fixed and fixed[e] == fixed.get(image)):
+            continue
+        if (e, image) not in slots and (image > e or (image, e) not in slots):
             raise ValueError(f"Missing or late representative for edge {e}")
 
 
@@ -81,14 +82,14 @@ def audit(decoder, controls):
         if any(fixed[i] != fixed.get(j) for i, j in full if i in fixed):
             raise ValueError("A move changes a root unit clause")
         short = list(map(tuple, block["pairs"]))
-        validate_compression(full, short)
+        validate_compression(full, short, fixed)
         if controls and action[0] == "outside_swap":
             # Reverse a singleton inside its actual transposition. Even when it
             # is moved back into sorted order, it cannot represent the earlier edge.
             first, *rest = short
             reversed_first = sorted([(first[1], first[0]), *rest])
             try:
-                validate_compression(full, reversed_first)
+                validate_compression(full, reversed_first, fixed)
             except ValueError as failure:
                 if "late representative" not in str(failure):
                     raise
@@ -98,6 +99,7 @@ def audit(decoder, controls):
         families[action[0]] += 1
         pair_hash = sha256(json.dumps(short, separators=(",", ":")).encode("ascii")).hexdigest()
         records.append({"action": action, "comparisons": len(short), "pair_sha256": pair_hash,
+                        "equal_fixed_moved_edges": sum(i != j and i in fixed for i, j in full),
                         "changed_edges": sum(i != j for i, j in full)})
     if seen != actions.keys() or families != {"outside_swap": 91, "root_stabilizer": 32}:
         raise ValueError("Archived action catalogue is incomplete")
