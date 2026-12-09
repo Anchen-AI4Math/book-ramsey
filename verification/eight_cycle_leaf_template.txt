@@ -1,0 +1,54 @@
+module
+
+public import Std.Sat.CNF.Basic
+
+@[expose] public section
+open Std.Sat
+namespace ArchivedEightCycle
+
+set_option maxRecDepth 20000
+set_option maxHeartbeats 4000000
+
+/-- A positive choice clause and all its pairwise exclusions force the pivot false. -/
+theorem blocked (f : CNF Nat) (a : Nat → Bool) (p : Nat) (ys : List Nat)
+    (sat : f.eval a = true)
+    (wide : f.clauses.contains (ys.map (fun y => (y, true))) = true)
+    (pairs : ys.all (fun y => f.clauses.contains [(y, false), (p, false)]) = true) :
+    a p = false := by
+  have atClause : ∀ c ∈ f.clauses, CNF.Clause.eval a c = true :=
+    Array.all_eq_true_iff_forall_mem.mp sat
+  have hw := atClause _ (Array.contains_iff_mem.mp wide)
+  obtain ⟨lit, hl, value⟩ := List.any_eq_true.mp hw
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hl
+  have ay : a y = true := by simpa using value
+  have edge := atClause _ (Array.contains_iff_mem.mp (List.all_eq_true.mp pairs y hy))
+  cases hp : a p <;> simp_all [CNF.Clause.eval_cons]
+
+/-- Original clause and literal ordering. A DIMACS variable k has Lean index k−1. -/
+def archived : CNF Nat := ⟨#[
+ARCHIVED_CLAUSES
+]⟩
+
+def firstChoices : List Nat := VARIABLES_0
+def secondChoices : List Nat := VARIABLES_1
+
+/-- Closed unsatisfiability theorem for all 150 clauses of the archived leaf. -/
+theorem archived_unsat : archived.Unsat := by
+  intro a
+  cases h : archived.eval a with
+  | false => rfl
+  | true =>
+    have noFirst := blocked archived a PIVOT_0 firstChoices h (by rfl) (by rfl)
+    have noSecond := blocked archived a PIVOT_1 secondChoices h (by rfl) (by rfl)
+    have atClause : ∀ c ∈ archived.clauses, CNF.Clause.eval a c = true :=
+      Array.all_eq_true_iff_forall_mem.mp h
+    have pivotClause := atClause [(PIVOT_0, true), (PIVOT_1, true)]
+      (Array.contains_iff_mem.mp (by rfl))
+    simp [noFirst, noSecond] at pivotClause
+
+/-- Removing only DIMACS clause 2 admits the explicit assignment below. -/
+theorem without_choice_sat :
+    (⟨archived.clauses.eraseIdx 1⟩ : CNF Nat).Sat
+      (fun i => i != PIVOT_0 && i != PIVOT_1) := by rfl
+
+end ArchivedEightCycle
