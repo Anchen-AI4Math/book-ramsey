@@ -239,7 +239,7 @@ def decode_model(case, edges, model):
     return graph, result
 
 
-def run_case(case, folder, solver):
+def run_case(case, folder, solver, conflict_limit, proof_limit):
     folder.mkdir()
     formula, edges = case_instance(case)
     cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
@@ -250,7 +250,7 @@ def run_case(case, folder, solver):
                   variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf))
     del formula
     args = [str(solver), "--plain", "--lrat", "--no-binary", "--no-colors", f"--seed={SEED}",
-            "-c", str(CONFLICTS), "-w", str(model), str(cnf), str(proof)]
+            "-c", str(conflict_limit), "-w", str(model), str(cnf), str(proof)]
     start = monotonic()
     reason = "solver"
     with log.open("wb") as output:
@@ -264,7 +264,7 @@ def run_case(case, folder, solver):
                         reason = "memory"
                     elif monotonic() - start >= SECONDS:
                         reason = "deadline"
-                    elif proof.exists() and proof.stat().st_size >= PROOF_LIMIT:
+                    elif proof.exists() and proof.stat().st_size >= proof_limit:
                         reason = "proof_size"
                     if reason != "solver":
                         child.kill()
@@ -317,14 +317,18 @@ def progress(step, cases, **values):
 
 
 def main():
-    print(json.dumps(restrict(memory_mib=512, minimum_mib=256)), flush=True)
+    limits = restrict(memory_mib=512, minimum_mib=160)
+    print(json.dumps(limits), flush=True)
+    conflict_limit = min(CONFLICTS, 500 * limits["memory_limit_mib"])
+    proof_limit = min(PROOF_LIMIT, (limits["memory_limit_mib"] << 20) // 8)
     selected = read_cases()
     count = controls()
     solver = solver_path()
     version = subprocess.check_output([str(solver), "--version"], text=True, timeout=10).strip()
     proof_check = proof_control(solver)
     options = dict(solver_version=version, solver_sha256=digest(solver), case_count=len(selected),
-                   seed=SEED, conflict_limit=CONFLICTS, per_case_seconds=SECONDS,
+                   seed=SEED, conflict_limit=conflict_limit, per_case_seconds=SECONDS,
+                   proof_limit_bytes=proof_limit,
                    controls=count, proof_control=proof_check, cases_sha256=digest(SPEC))
     print(json.dumps(options), flush=True)
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
@@ -339,7 +343,7 @@ def main():
     for case in selected:
         if free_bytes() < RESERVE:
             break
-        record = run_case(case, out / f'case-{case["index"]:02d}', solver)
+        record = run_case(case, out / f'case-{case["index"]:02d}', solver, conflict_limit, proof_limit)
         records.append(record)
         counts[record["status"]] += 1
         print(json.dumps({k: record[k] for k in ("case", "status", "elapsed_seconds", "stop_reason")}),
