@@ -118,6 +118,16 @@ def solve(n, catalog):
         raise RuntimeError(solution.message)
     print('optimal minimum column', float(solution.x[-1]))
     if solution.x[-1] <= 1e-9:
+        # The LP multipliers give a candidate distribution for designing cuts.
+        # Normalize with orbit sizes because q[h] is mass per labeling.
+        from collections import Counter
+        orbits = Counter(catalog[6][0])
+        q = -solution.ineqlin.marginals
+        q = q / sum(orbits[j]*v for j,v in enumerate(q))
+        candidate = dict(n=n, largest_row=float(max(mat @ q)), min_entry=float(min(q)),
+                         labeling_weights={str(h):float(w) for h,w in zip(catalog[6][1],q) if w})
+        print('numerical relaxation', json.dumps(candidate), flush=True)
+        Path(f'extension-relaxation-{n}.json').write_text(json.dumps(candidate), encoding='utf-8')
         return False
     weights = [max(0, round(float(w)*10**12)) for w in solution.x[:-1]]
     # Python integers throughout the decisive check, without overflow.
@@ -149,7 +159,6 @@ def main():
     control = [labeled.get(h,0) for h in catalog[6][1]]
     _, matrix = rows(22, catalog)
     assert max(matrix @ control) <= 0
-    for step,n in enumerate((27,26),1):
-        proven = solve(n, catalog)
-        print('::orx:: '+json.dumps(dict(phase='extensions', step=step, of=2,
-                                         m={'order':n, 'certified':int(proven)})), flush=True)
+    proven = solve(25, catalog)
+    print('::orx:: '+json.dumps(dict(phase='extensions', step=1, of=1,
+                                     m={'order':25, 'certified':int(proven)})), flush=True)
