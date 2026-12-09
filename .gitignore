@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+block-checkpoints/
+apex-checkpoints/
+five-checkpoints/
+repair-checkpoints/
+heuristic-output/

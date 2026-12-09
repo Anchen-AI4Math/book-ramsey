@@ -1,5 +1,5 @@
 name = "bookramsey"
-defaultTargets = ["BookRamsey"]
+defaultTargets = ["Platform"]
 
 [[require]]
 name = "mathlib"
@@ -8,3 +8,13 @@ rev = "0df444a360eaa60ab8c11dca51a86af692955474"
 
 [[lean_lib]]
 name = "BookRamsey"
+
+
+[[lean_lib]]
+name = "LeapsInBounds"
+
+[[lean_lib]]
+name = "SamplingIdentities"
+
+[[lean_lib]]
+name = "Platform"

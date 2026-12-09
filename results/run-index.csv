@@ -1,0 +1,38 @@
+run_id,status_at_snapshot,experiment,commit,wall_time
+3f2acecf-d283-4d22-9cac-daf15b2f41cc,running,Full-neighborhood mutation at order 25,e16d740,4s
+7e788766-8138-44b4-b60c-070db7f6fb9b,running,Exact seven degree-eight vertices at maximum nine,f01fa1b,5s
+0f32b41a-3da3-45e1-a47e-ce10fbce2754,done,Theory: classify five degree-eight vertices and their incidence designs,c86076a,6s
+bcb1933b-7d85-4975-9cd4-40de20c3ff14,done,Theory: complete seven low-degree vertices at maximum nine,95a0537,1s
+75f5b31a-dda5-48b5-8920-099e565e3f74,done,Fixed-root rewiring across 25 surviving profiles,0ccc95e,35s
+689d5242-7b2d-47a3-9870-000fafed9f4c,done,Paired-external-attachments,2915f07,14s
+dcf468b0-c95f-492b-a85b-4ab00e939a73,done,Exact fixed-label Hamming repairs on two 25-point seeds,7d37ff5,1m41s
+5ee4bbae-fb1e-4f6d-b450-f39a90012ecf,done,Global-root-degree-and-neighborhood-consistency,263b839,3m46s
+7c55c2c5-4ee6-4cfd-9c29-1fde853564cd,done,Theory: low-degree roots and individual crossing budgets,fa62eb7,12s
+a619e63c-ad26-45ce-99d6-4ddc5362c740,done,Anchored-outer-vertex-at-25,ee2a27b,3m22s
+aafc2f3c-912d-47cb-b33d-353f4c18fe66,done,Audit: integer replay of 332 maximum-degree profiles,783bcf1,6s
+4a5d8d08-d32e-4647-b1b2-9bef7a2f942f,done,E: fixed maximum-neighborhood frequencies at order 25,35eac5d,9m25s
+0ad3369d-26a1-4007-8e61-ea4fa10dfdd9,done,25-vertex search with degree-11 rewiring,0fcca73,2m42s
+3adc7424-762f-4011-89b0-af0f422be6dd,done,E: fixed minimum degree at order 25,0a44451,1m20s
+b0b96d6a-3e50-47c9-9498-d70aca92242b,done,Theory: maximum-degree cases 9 through 11 at order 25,b4796d6,16s
+c0bd6a54-2f2d-44a0-b7fc-decd7641fc07,done,E audit: degree-12 neighborhoods at 25,53cd0d1,2s
+630f8ab2-3f21-4347-8642-afb8bd75bb67,done,F3: exact Hamming-ball repair on 25 vertices,1561e47,1s
+009821fe-6662-4bc0-9a60-53e791032102,done,Theory: surviving degree-12 red neighborhoods at order 25,daf7d24,7s
+bf45d388-9cf7-4dd4-9dd0-4b1f5b11d6c8,done,General 25-vertex book SAT,11bd1a7,6s
+505cd09a-cd1f-4d72-8bf0-a62e42c4c439,done,B2: fixed point and two 12-cycles at order 25,c8309bc,2s
+93b87c3f-5597-490c-a667-9bb50e2a2d1a,done,Theory: degree-12 seven-vertex interior point bounds at 25,7c0509e,1m47s
+bb8e50b4-71e8-48ea-84d4-1c63b114d4b3,done,Heuristic unrestricted 25-vertex search,5e0022b,2m52s
+9ef77773-aee0-4e12-ba5e-2fbd2a490faa,done,Theory: degree-13 neighborhood profiles at order 25,8bec344,3s
+75145229-0e8f-4785-8aaf-b0214b6260f0,failed,Heuristic unrestricted 25-vertex search,539e079,3s
+dbd22f62-d560-4bae-a9ab-722375dfc100,done,Exact 26-vertex two-block cyclic colorings,e337a12,2s
+0527834d-b943-42f9-a28a-8a5bc9b3519f,failed,Heuristic unrestricted 25-vertex search,21fe5f0,10s
+baf1becb-425a-4150-b12b-06e89eedc068,done,Theory: seven-vertex rooted extension inequalities at 25,2bc699b,3m28s
+78f7ade8-f0c0-44f6-9c8d-1e22112bc354,done,E: integer moment cuts on 25 vertices,1f8ebfd,4m25s
+338a121c-ee8e-4577-8987-0e9fa401a0ee,done,E: independent all-label integer proof audit,c00cdf4,3s
+6ca0e211-c7cd-49da-b5ee-7d8b0a74d72f,done,C: five-orbit search on 25 vertices,e65fcbc,2s
+1b112bca-5a31-4d0a-ad91-f3a3843e1e7e,done,Theory: six-vertex upper-bound test at 25,b1e06be,2s
+7e76fe06-914a-4252-8f30-eddfd27ba84d,done,Theory: six-vertex extension inequalities at 27,7de2e32,7s
+2e321d41-5c7b-44da-8406-78c4ffe690d4,done,F2: short obstruction to preserving the 24-point seed,43efcf1,7s
+dac26574-cac6-4c9b-ba16-186cc51c181f,done,F: exact one-vertex extensions of published witness,e31d3df,7s
+a0a49418-8cf4-44d7-a4be-0234508a6267,done,B: full 13+13 block-circulant sweep,bf355ef,1s
+c35c3aec-d0f6-4334-b108-6ce5c385a59f,done,A: published 24-vertex certificate and independent controls,8d9cd7d,9s
+debba254-78da-4fa0-8a87-aaca33ae7ee6,done,Book Ramsey verifier baseline,ababe0d,1s

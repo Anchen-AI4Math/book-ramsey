@@ -1,0 +1,42 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,natbib}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\title{A six-vertex counting certificate for $R(B_3,B_{10})\leq 26$}
+\author{Book Ramsey Numbers project\\Internal research draft}
+\date{December 9, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give an integer certificate that every red--blue colouring of $K_{26}$ contains a red three-page book or a blue ten-page book. Together with the public 24-vertex witness this leaves the two values 25 and 26. Our certificate combines 104 inequalities for induced subgraphs on at most six vertices. An independent checker exhausts all 32,768 labelled graphs. The upper bound is a computer-assisted proof; the separate Lean development verifies the lower-bound witness.
+\end{abstract}
+\section{Degree cap}
+Call a colouring feasible when red spines have at most two red pages and blue spines at most nine blue pages.
+\begin{lemma}On at least 25 vertices every feasible colouring has maximum red degree at most 13.\end{lemma}
+\begin{proof}
+If $v$ has 14 red neighbours, select 14 of them as $S$. The red graph $H$ on $S$ has maximum degree two. A blue pair $xy$ in $S$ has at least $12-d_H(x)-d_H(y)$ blue pages there, so its degree sum is at least three. Isolated vertices are impossible and degree-one vertices are pairwise adjacent; hence $e(H)=e\ge13$.
+For each of the $t=n-15$ vertices $z$ outside $S\cup\{v\}$ let $b_z$ count its blue neighbours in $S$. At least $e-2b_z$ edges of $H$ have red page $z$. Each already has page $v$, giving $2\sum b_z\ge(t-1)e$. Every blue pair in $S$ already has eight or more blue pages in $S$, leaving total external capacity at most $91-e\le78$. But $z$ contributes at least $\binom{b_z}{2}-b_z\ge4b_z-15$ such pages. Summation gives at least $2(t-1)e-15t\ge11t-26\ge84$, a contradiction.
+\end{proof}
+\section{The accounting identity}
+Fix an ordered root on $k\in\{4,5\}$ vertices of a hypothetical feasible $n$-vertex graph and write $m=n-k$. Feature $a$ is either red incidence to a specified root vertex or monochromatic completion of a specified root spine. Write $I_a(x)$ for its indicator at an outside vertex $x$ and $K_a$ for its external count. The residual capacity $c_a$ subtracts the internal root count from 13 for degrees, 2 for red pages, or 9 for blue pages. Thus $K_a\le c_a$.
+For distinct outside vertices $x,y$ drawn uniformly in order,
+\[
+ K_aK_b=\mathbb E\left[mI_a(x)I_b(x)+m(m-1)I_a(x)I_b(y)\right].
+\]
+Indeed the two terms sum the diagonal and off-diagonal parts of the product. For five roots use $K_a-c_a\le0$. For four roots use either $-(c_a-K_a)(c_b-K_b)\le0$ or $-(K_a-l)(K_a-l-1)\le0$ for an integer $l$. Extend each inequality by zero when the ordered root differs from its specified pattern. Expanding products by the identity yields an observable on a uniformly drawn ordered six-tuple with nonpositive expectation.
+\begin{theorem} $R(B_3,B_{10})\le26$. \end{theorem}
+\begin{proof}
+Set $n=26$. The file \texttt{certificates/order26.json} specifies 104 positive integer multipliers of the preceding inequalities. For each isomorphism class $C$ of graphs on six vertices sum the resulting integer observable over its distinct labellings. The least of the 156 sums is $1,039,925,848$. This finite arithmetic step is independently reproducible by \texttt{python verification/check\_dual.py certificates/order26.json}. The checker visits all $2^{15}$ graphs, grouping them by adjacent transpositions, without a linear programming library. Each distinct labelling in $C$ has the same probability $p_C$; at least one $p_C$ is positive. Multiplication of the class sums by $p_C$ gives strictly positive expectation, contradicting the preceding inequalities.
+\end{proof}
+\section{Lower bound and scope}
+Wesley's $R(B_2,B_{10})=25$ implies the lower bound by monotonicity~\citep{wesley}. We also verified the explicit 24-vertex graph on the public problem page~\citep{lib}. Its automorphism group has order 1,152. The page listed upper bound 27 at our check. Neither the nonextendibility of that particular graph nor exclusion of a symmetric family resolves the general 25-vertex case.
+\section*{Acknowledgments}
+Experiments in this work were run and tracked with OpenResearch~\citep{openresearch}.
+\begin{thebibliography}{9}
+\bibitem[Wesley(2025)]{wesley} W. J. Wesley. Lower bounds for book Ramsey numbers. \url{https://arxiv.org/abs/2410.03625}.
+\bibitem[Leaps in Bounds(2026)]{lib} Leaps in Bounds. Book Ramsey number $R(B_3,B_{10})$. Accessed 2026-12-09. \url{https://leapsinbounds.org/constants/book-ramsey-3-10/}.
+\bibitem[alphaXiv(2026)]{openresearch} alphaXiv. OpenResearch: The local-first harness and workspace for research agents. 2026. \url{https://github.com/alphaXiv/OpenResearch}.
+\end{thebibliography}
+\end{document}
