@@ -1,0 +1,364 @@
+"""Complete the six assigned 111-red-edge attachment classes with SAT and LRAT."""
+
+from collections import Counter
+from hashlib import sha256
+from itertools import combinations, permutations
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+from exact.general import at_most, complete_fixed_edges, edge_id, lex_ge
+from exact.local_driver import RESERVE, free_bytes, restrict
+from exact.lrat import replay
+from exact.page_cnf import Formula
+from theory.three_low_designs import PAIRS, attachments, low_neighbors, row_domains
+from verifier import evaluate
+
+
+SPEC = Path(__file__).with_name("three-low-cases.json")
+SEED = 310111
+CONFLICTS = 150_000
+SECONDS = 25
+PROOF_LIMIT = 32 << 20
+PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
+
+
+def bound(formula, literals, maximum, condition=None):
+    if maximum >= len(literals):
+        return
+    if maximum < 0:
+        formula.clause(*(() if condition is None else (-condition,)))
+        return
+    first = len(formula.clauses)
+    at_most(formula, literals, maximum)
+    if condition is not None:
+        for index in range(first, len(formula.clauses)):
+            formula.clauses[index] += (-condition,)
+
+
+def interval(formula, literals, minimum, maximum):
+    bound(formula, literals, maximum)
+    bound(formula, [-lit for lit in literals], len(literals) - minimum)
+
+
+def instance(rows, columns, degrees, red_pages, blue_pages, *,
+             exact_red=(), exact_blue=(), symmetry=True, low_slack=False):
+    """Fix all low-low and low-high edges; encode only high-high colors."""
+    a = len(rows)
+    size = a + len(columns)
+    high = range(a, size)
+    edges = list(combinations(high, 2))
+    ids = {edge: index for index, edge in enumerate(edges, 1)}
+    formula = Formula(len(edges))
+
+    def edge(u, v):
+        return edge_id(ids, u, v)
+
+    def blue_codegree(u, v):
+        return blue_pages + degrees[u] + degrees[v] - (size - 2)
+
+    slack = [0] * a
+    if low_slack:
+        for u in range(a):
+            # Sum of pairwise upper bounds minus the fixed sum of actual
+            # codegrees. Low-low deficits are subtracted separately below.
+            neighbors = [v for v in range(a) if (rows[u] >> v) & 1]
+            neighbors.extend(v for v, col in zip(high, columns) if (col >> u) & 1)
+            slack[u] = sum(red_pages if v in neighbors else blue_codegree(u, v)
+                           for v in range(size) if v != u)
+            slack[u] -= sum(degrees[v] - 1 for v in neighbors)
+
+    for u, v in combinations(range(a), 2):
+        red = (rows[u] >> v) & 1
+        limit = red_pages if red else blue_codegree(u, v)
+        common = (rows[u] & rows[v]).bit_count()
+        common += sum(bool(col & (1 << u)) and bool(col & (1 << v)) for col in columns)
+        if common > limit:
+            formula.clause()
+        if low_slack:
+            slack[u] -= limit - common
+            slack[v] -= limit - common
+
+    for z, col in zip(high, columns):
+        degree = degrees[z] - col.bit_count()
+        interval(formula, [edge(z, w) for w in high if w != z], degree, degree)
+        for u, adjacency in enumerate(rows):
+            red = (col >> u) & 1
+            fixed = (col & adjacency).bit_count()
+            limit = (red_pages if red else blue_codegree(u, z)) - fixed
+            values = [edge(z, w) for w, alt in zip(high, columns) if w != z and alt & (1 << u)]
+            exact = u in (exact_red if red else exact_blue)
+            lower = limit if exact else max(0, limit - slack[u]) if low_slack else 0
+            interval(formula, values, lower, limit)
+
+    for u, v in edges:
+        fixed = (columns[u - a] & columns[v - a]).bit_count()
+        common = []
+        for w in high:
+            if w in (u, v):
+                continue
+            x, y = edge(u, w), edge(v, w)
+            red_common = formula.variable()
+            formula.clause(-x, -y, red_common)
+            formula.clause(-red_common, x)
+            formula.clause(-red_common, y)
+            common.append(red_common)
+        red_limit = red_pages - fixed
+        blue_limit = blue_codegree(u, v) - fixed
+        bound(formula, common, max(red_limit, blue_limit))
+        if red_limit < blue_limit:
+            bound(formula, common, red_limit, edge(u, v))
+        elif blue_limit < red_limit:
+            bound(formula, common, blue_limit, -edge(u, v))
+        if symmetry and columns[u - a] == columns[v - a] and degrees[u] == degrees[v]:
+            lex_ge(formula, [(edge(u, w), edge(v, w)) for w in high if w not in (u, v)])
+    return formula, edges
+
+
+def read_cases():
+    supplied = json.loads(SPEC.read_text(encoding="utf-8"))["cases"]
+    expected = {(name, counts) for name, low in (("P3", ((0, 1), (1, 2))), ("C3", PAIRS))
+                for counts in attachments(low)}
+    found = {(case["low_graph"], tuple(case["attachment_counts"])) for case in supplied}
+    if len(supplied) != 7 or found != expected:
+        raise ValueError("The case list does not cover all seven classes")
+    selected = []
+    for index, row in enumerate(supplied, 1):
+        counts = tuple(row["attachment_counts"])
+        columns = [mask for mask, count in enumerate(counts) for _ in range(count)]
+        low = tuple(map(tuple, row["low_red_edges"]))
+        known_low = ((0, 1), (1, 2)) if row["low_graph"] == "P3" else PAIRS
+        if low != known_low or len(columns) != 22 or columns != row["exterior_masks"]:
+            raise ValueError(f"Case {index} has inconsistent fixed colors")
+        masks = low_neighbors(low)
+        if any(masks[u].bit_count() + sum(bool(c & (1 << u)) for c in columns) != 8
+               for u in range(3)):
+            raise ValueError(f"Case {index} does not have three fixed red degrees of eight")
+        domains = row_domains(low, counts)
+        if any(domains[key] != row[key] for key in ("exact_red", "exact_blue")):
+            raise ValueError(f"Case {index} equality rules were altered")
+        if counts != PEER_CASE:
+            selected.append(dict(row, index=index))
+    if len(selected) != 6:
+        raise ValueError("The peer case must be the only omitted class")
+    return selected
+
+
+def case_instance(case):
+    return instance(low_neighbors(tuple(map(tuple, case["low_red_edges"]))),
+                    case["exterior_masks"], [8] * 3 + [9] * 22, 2, 9,
+                    exact_red=case["exact_red"], exact_blue=case["exact_blue"], low_slack=True)
+
+
+def controls():
+    """Compare reduced formulas to a by-triangle check on every coloring of K5."""
+    pairs = list(combinations(range(5), 2))
+    outside = range(2, 5)
+    for bits in range(1 << len(pairs)):
+        red = {edge for i, edge in enumerate(pairs) if (bits >> i) & 1}
+        degrees = [sum(v in edge for edge in red) for v in range(5)]
+        rows = [sum(1 << w for w in range(2) if tuple(sorted((u, w))) in red)
+                for u in range(2)]
+        columns = [sum(1 << u for u in range(2) if (u, v) in red) for v in outside]
+        pages = dict.fromkeys(pairs, 0)
+        for u, v, w in combinations(range(5), 3):
+            sides = ((u, v), (u, w), (v, w))
+            if (sides[0] in red) == (sides[1] in red) == (sides[2] in red):
+                for side in sides:
+                    pages[side] += 1
+        feasible = all(p <= (1 if edge in red else 2) for edge, p in pages.items())
+        formula, edges = instance(rows, columns, degrees, 1, 2, symmetry=False, low_slack=True)
+        fixed = sum(1 << i for i, edge in enumerate(edges) if edge in red)
+        if complete_fixed_edges(formula, edges, fixed) != feasible:
+            raise ValueError(f"Reduced degree and codegree constraints disagree at {bits}")
+        representatives = []
+        for perm in permutations(outside):
+            if any((columns[u-2], degrees[u]) != (columns[v-2], degrees[v])
+                   for u, v in zip(outside, perm)):
+                continue
+            representatives.append(tuple(tuple(sorted((perm[u-2], perm[v-2]))) in red
+                                         for u, v in edges))
+        normalized = sum(bit << i for i, bit in enumerate(max(representatives)))
+        formula, edges = instance(rows, columns, degrees, 1, 2, low_slack=True)
+        if complete_fixed_edges(formula, edges, normalized) != feasible:
+            raise ValueError(f"Equal-attachment symmetry control failed at {bits}")
+    return 1024
+
+
+def digest(path):
+    h = sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 18), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def solver_path():
+    if executable := shutil.which("cadical"):
+        return Path(executable).resolve()
+    candidates = sorted((Path.home() / ".elan/toolchains").glob("*/bin/cadical.exe"))
+    if not candidates:
+        raise RuntimeError("No local CaDiCaL executable")
+    return candidates[-1].resolve()
+
+
+def proof_control(solver):
+    with TemporaryDirectory() as temp:
+        cnf = Path(temp) / "conflict.cnf"
+        proof = Path(temp) / "conflict.lrat"
+        cnf.write_text("p cnf 1 2\n1 0\n-1 0\n", encoding="ascii")
+        result = subprocess.run(
+            [str(solver), "--plain", "--lrat", "--no-binary", str(cnf), str(proof)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=10,
+        )
+        if result.returncode != 20:
+            raise RuntimeError("Local solver did not certify the contradictory unit clauses")
+        return replay(cnf, proof)
+
+
+def decode_model(case, edges, model):
+    chosen = {int(part) for line in model.read_text(encoding="ascii").splitlines()
+              if line.startswith("v ") for part in line.split()[1:]}
+    if any((index in chosen) == (-index in chosen) for index in range(1, len(edges) + 1)):
+        raise ValueError("Incomplete or inconsistent exterior assignment")
+    red = [tuple(edge) for edge in case["low_red_edges"]]
+    red += [(u, z) for z, mask in enumerate(case["exterior_masks"], 3)
+            for u in range(3) if mask & (1 << u)]
+    red += [edge for index, edge in enumerate(edges, 1) if index in chosen]
+    graph = {"n": 25, "red_edges": sorted(red)}
+    result = evaluate(graph)
+    degrees = [sum(u in edge for edge in red) for u in range(25)]
+    if result["violated_spines"] or degrees != [8] * 3 + [9] * 22:
+        raise ValueError("Decoded model did not pass graph verification")
+    return graph, result
+
+
+def run_case(case, folder, solver):
+    folder.mkdir()
+    formula, edges = case_instance(case)
+    cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
+    model, log = folder / "model.out", folder / "solver.log"
+    formula.write(cnf)
+    record = dict(case=case["index"], low_graph=case["low_graph"],
+                  attachment_counts=case["attachment_counts"], edge_variables=len(edges),
+                  variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf))
+    del formula
+    args = [str(solver), "--plain", "--lrat", "--no-binary", "--no-colors", f"--seed={SEED}",
+            "-c", str(CONFLICTS), "-w", str(model), str(cnf), str(proof)]
+    start = monotonic()
+    reason = "solver"
+    with log.open("wb") as output:
+        child = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            while child.poll() is None:
+                try:
+                    child.wait(timeout=0.2)
+                except subprocess.TimeoutExpired:
+                    if free_bytes() < RESERVE:
+                        reason = "memory"
+                    elif monotonic() - start >= SECONDS:
+                        reason = "deadline"
+                    elif proof.exists() and proof.stat().st_size >= PROOF_LIMIT:
+                        reason = "proof_size"
+                    if reason != "solver":
+                        child.kill()
+                        child.wait()
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+    record.update(status="UNKNOWN", stop_reason=reason, exit_code=child.returncode,
+                  elapsed_seconds=round(monotonic() - start, 3), command=args)
+    if child.returncode == 20:
+        record.update(status="UNSAT", lrat=replay(cnf, proof), proof_sha256=digest(proof))
+    elif child.returncode == 10:
+        graph, result = decode_model(case, edges, model)
+        (folder / "witness.json").write_text(json.dumps(graph), encoding="utf-8")
+        record.update(status="SAT", verification=result)
+    elif reason == "solver" and child.returncode != 0:
+        raise RuntimeError(f"Unexpected solver exit {child.returncode}; inspect {log}")
+    (folder / "result.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return record
+
+
+def audit(folder):
+    """Regenerate case formulas byte for byte and replay every reported proof."""
+    results = {row["case"]: row for row in json.loads((folder / "manifest.json").read_text())["cases"]}
+    additions = 0
+    for case in read_cases():
+        record = results.get(case["index"])
+        if not record or record["status"] != "UNSAT":
+            continue
+        source = folder / f'case-{case["index"]:02d}'
+        with TemporaryDirectory() as temp:
+            check = Path(temp) / "formula.cnf"
+            formula, _ = case_instance(case)
+            formula.write(check)
+            if digest(check) != record["cnf_sha256"] or digest(source / "formula.cnf") != digest(check):
+                raise ValueError(f'Case {case["index"]} did not reproduce')
+            if digest(source / "proof.lrat") != record["proof_sha256"]:
+                raise ValueError(f'Case {case["index"]} has a different proof')
+            proof = replay(check, source / "proof.lrat")
+            if proof != record["lrat"]:
+                raise ValueError(f'Case {case["index"]} replay totals changed')
+            additions += proof["lrat_additions"]
+    return additions
+
+
+def progress(step, cases, **values):
+    print("::orx:: " + json.dumps(dict(phase="completion", step=step, of=cases, m=values)),
+          flush=True)
+
+
+def main():
+    print(json.dumps(restrict(memory_mib=512, minimum_mib=256)), flush=True)
+    selected = read_cases()
+    count = controls()
+    solver = solver_path()
+    version = subprocess.check_output([str(solver), "--version"], text=True, timeout=10).strip()
+    proof_check = proof_control(solver)
+    options = dict(solver_version=version, solver_sha256=digest(solver), case_count=len(selected),
+                   seed=SEED, conflict_limit=CONFLICTS, per_case_seconds=SECONDS,
+                   controls=count, proof_control=proof_check, cases_sha256=digest(SPEC))
+    print(json.dumps(options), flush=True)
+    out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
+           / "three-low-sat" / os.environ["ORX_RUN_ID"])
+    out.mkdir(parents=True)
+    if shutil.disk_usage(out).free < 256 << 20:
+        raise RuntimeError("Insufficient space for the local proofs")
+    shutil.copyfile(SPEC, out / "attachment-classes.json")
+    records = []
+    counts = Counter()
+    progress(0, len(selected))
+    for case in selected:
+        if free_bytes() < RESERVE:
+            break
+        record = run_case(case, out / f'case-{case["index"]:02d}', solver)
+        records.append(record)
+        counts[record["status"]] += 1
+        print(json.dumps({k: record[k] for k in ("case", "status", "elapsed_seconds", "stop_reason")}),
+              flush=True)
+        progress(len(records), len(selected), certified_unsat=counts["UNSAT"],
+                 found_witness=counts["SAT"])
+        if record["status"] == "SAT":
+            break
+    output = dict(options, cases=records, counts=dict(counts),
+                  unresolved=len(selected) - counts["UNSAT"] - counts["SAT"])
+    (out / "manifest.json").write_text(json.dumps(output, indent=2), encoding="utf-8")
+    print(json.dumps({"counts": counts, "unresolved": output["unresolved"],
+                      "output": str(out)}), flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--controls"]:
+        print(json.dumps({"labelled_controls": controls(), "searched_classes": len(read_cases())}))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--audit":
+        print(json.dumps({"lrat_additions": audit(Path(sys.argv[2]))}))
+    else:
+        raise SystemExit("Usage: python -m theory.three_low_sat --controls | --audit RUN_FOLDER")

@@ -1,0 +1,106 @@
+# The 111-red-edge branch at order 25
+
+Suppose a feasible coloring of $K_{25}$ has maximum red degree nine and
+111 red edges. Its three degree-eight vertices form a set $A$. The 22
+vertices in $T=V\setminus A$ all have red degree nine. Write $k_u$ for the
+red degree of $u\in A$ inside $A$, and $p_u$ for the number of path
+components in the red graph on the eight red neighbors of $u$. A singleton
+counts as a path. The red page constraint gives maximum degree two in that
+neighborhood. For any blue pair $uv$, its red codegree equals its blue
+codegree plus $d_u+d_v-23$, so its red codegree is at most $d_u+d_v-14$.
+
+The sum of red codegrees over all pairs incident to $u$ is $64-k_u$,
+obtained by summing one less than the degrees of its red neighbors. Red
+pairs contribute exactly $16-2p_u$ to this sum. Among its blue neighbors,
+the $2-k_u$ low vertices each contribute at most two and the $14+k_u$ high
+vertices each contribute at most three. Thus
+
+$$
+64-k_u\le16-2p_u+2(2-k_u)+3(14+k_u)=62+k_u-2p_u,
+\qquad k_u\ge 1+p_u.
+$$
+
+Every vertex of $A$ has internal red degree at least one, so the graph on
+$A$ is a path on three vertices or a triangle.
+
+## Path on three vertices
+
+Take the red edges of $A$ to be $01$ and $12$. The two endpoints have
+$k=1$ and $p=0$. Their red neighborhoods consist of cycles, so each
+of their incident red edges has two red pages. Their blue pairs
+also attain the bounds used above, since the displayed sum is tight.
+Every pair in $A$ therefore has red codegree two. The numbers of common
+red neighbors in $T$ are respectively two, one, and two for pairs
+$01,02,12$.
+
+If $t$ is the number of vertices in $T$ attached in red to all three
+low vertices, then $t\in\{0,1\}$. The three pair-only multiplicities are
+$2-t,1-t,2-t$. The number of single attachments at each low vertex is
+then determined by the red degrees $7,6,7$ from $A$ into $T$. This gives
+two classes.
+
+## Triangle
+
+Each pair in $A$ already has one common red neighbor inside $A$, so it
+has at most one additional common red neighbor in $T$. With zero triple
+attachments, the three pair-only multiplicities are zero or one. The
+triangle's permutations identify all choices with the same number of
+nonzero pair-only multiplicities, giving four classes. With one triple
+attachment all three pair-only multiplicities vanish, giving one further
+class. The single multiplicities are determined by the six red neighbors
+in $T$ of each vertex in $A$.
+
+## Exterior degree and codegree constraints
+
+Encode an exterior vertex's attachment by a mask $C\subseteq A$. It needs
+exactly $9-|C|$ red neighbors in $T$. Given a low vertex $u$, its red
+codegree with an exterior vertex consists of the attachments to red
+neighbors of $u$ in $A$, plus the selected exterior red neighbors whose
+attachments contain $u$. It is at most two if $u\in C$ and at most three
+if $u\notin C$. For path endpoints both bounds hold with equality.
+
+In the triangle case, if an internal red pair has only one common red
+neighbor, that pair forces a degree-one vertex in each endpoint's red
+neighborhood. Each endpoint then has $p=1$ by $k=2$ and the displayed
+inequality, and its blue pairs attain their codegree bounds.
+
+The [generator](three_low_designs.py) reconstructs the seven normalized
+attachment multisets and counts the exterior degree-and-codegree row
+options by attachment type. The [case list](three-low-cases.json) records the low
+edges, multiplicities, expanded exterior masks, and equality rows.
+These conditions are necessary, and the exterior-edge completion
+remains open.
+
+## SAT completion of the six assigned classes
+
+Each formula has 231 primary variables, one for each exterior edge.
+The exterior red degree equals nine minus the attachment size. Exterior
+red pairs have red codegree at most two, and exterior blue pairs have
+red codegree at most four. Fixed low common neighbors are subtracted
+from these bounds. Gates use the primary variable for the exterior
+pair, and auxiliary variables encode the conjunction of the two red
+edges through each exterior common neighbor.
+
+For a low vertex, the total of its red codegrees against all other
+vertices is fixed by the known degrees of its red neighbors. Subtract
+this total from the sum of pairwise caps to obtain the sum of nonnegative
+deficits. The fixed low-low pairs consume their known share. A mixed
+pair's deficit can be at most the remainder. This is the source of the
+additional lower bounds in the encoder.
+
+Vertices with equal attachments may be permuted. Choose a relabelling
+whose exterior upper triangle is lexicographically greatest. Comparing
+the two rows of any equal-attachment pair, with their common edge
+omitted, enforces a necessary condition for that choice. Every feasible
+completion has a relabelling satisfying these row comparisons.
+
+The single-attachment triangle class with multiplicities
+$(4,6,6,0,6,0,0,0)$ is assigned to a separate search. The completion
+driver for the other six classes is [three_low_sat.py](three_low_sat.py).
+From the checkout, run its controls with
+
+    python -m theory.three_low_sat --controls
+
+To regenerate the reported CNFs and replay their proofs, use
+
+    python -m theory.three_low_sat --audit RUN_FOLDER
