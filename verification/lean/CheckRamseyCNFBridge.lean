@@ -13,7 +13,7 @@ example : ¬ CNF.Sat redPaint (triangleBlock true 0 1 2 4) := by
   rw [triangleBlock_sat_iff]
   decide
 
-example : CNF.Clause.Sat redPaint (CNF.Clause.ofLiterals [negate (4, true), (0, false)]) :=
+example : clauseSat redPaint ([negate (4, true), (0, false)]) :=
   counter_overflow_sat redPaint [(1, true)] (4, true) 1 0 (by decide) (by decide)
 
 #print axioms RamseyCNF.triangleBlock_sat_iff
@@ -27,4 +27,17 @@ example : CNF.Clause.Sat redPaint (CNF.Clause.ofLiterals [negate (4, true), (0, 
 #print axioms RamseyCNF.triangleValue_on_spine
 #print axioms RamseyCNF.counter_zero_sat
 
+
+/-- One chosen input bit is false, and a negative literal on a true bit is false. -/
+example :
+    CNF.Sat (counterAssignment redPaint [(1,true), (4,true), (2,false)])
+      ⟨(counterClauses (fun i j => .inr (i,j))
+          (liftInputs [(1,true), (4,true), (2,false)]) 1).toArray⟩ :=
+  freshCounter_sat redPaint [(1,true), (4,true), (2,false)] 1 (by decide)
+
+#print axioms RamseyCNF.trueCount_take_le
+#print axioms RamseyCNF.counterClauses_sat
+#print axioms RamseyCNF.counterAssignment_preserves
+#print axioms RamseyCNF.trueCount_liftInputs
+#print axioms RamseyCNF.freshCounter_sat
 end RamseyCNF.ImportCheck

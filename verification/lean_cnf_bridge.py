@@ -8,14 +8,17 @@ from tempfile import TemporaryDirectory
 
 from baseline import baseline
 from exact.local_driver import restrict
-from verification.lean_lrat_ranges import RAMSEY_FILES, VERSION, default_lean, execute, sha
+from verification.lean_lrat_ranges import RAMSEY_FILES, execute, sha
 
 
 ROOT = Path(__file__).with_name("lean").resolve()
+VERSION = "4.33.1"
 THEOREMS = {
     "triangleBlock_sat_iff", "redBlueTriangle_sat", "trueCount_append_one",
     "literalTrue_negate", "counter_carry_sat", "counter_first_sat", "counter_increment_sat",
     "counter_overflow_sat", "triangleValue_on_spine", "counter_zero_sat",
+    "trueCount_take_le", "counterClauses_sat", "counterAssignment_preserves",
+    "trueCount_liftInputs", "freshCounter_sat",
 }
 
 
@@ -35,7 +38,8 @@ def check(lean, args, env, log):
 def run():
     limits = restrict(memory_mib=680, minimum_mib=540)
     print("local caps", json.dumps(limits), flush=True)
-    lean = default_lean()
+    elan = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
+    lean = elan / "toolchains" / f"leanprover--lean4---v{VERSION}" / "bin" / ("lean.exe" if os.name == "nt" else "lean")
     out = RAMSEY_FILES / "lean-cnf-bridge" / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
     sources = [ROOT / name for name in ("RamseyCNFBridge.lean", "CheckRamseyCNFBridge.lean")]
@@ -65,9 +69,9 @@ def run():
         "lean": version, "lean_sha256": sha(lean), "resources": limits,
         "source_sha256": {source.name: sha(source) for source in sources},
         "compiled_module_sha256": sha(out / "RamseyCNFBridge.olean"),
-        "kernel_imported_theorems": sorted(exports), "import_examples": 3,
+        "kernel_imported_theorems": sorted(exports), "import_examples": 4,
         "build": build, "import": imported,
     }
     (out / "report.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result), flush=True)
-    progress("kernel", 2, 2, kernel_imported_theorems=len(exports), import_examples=3)
+    progress("kernel", 2, 2, kernel_imported_theorems=len(exports), import_examples=4)
