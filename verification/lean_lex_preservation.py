@@ -2,6 +2,7 @@
 
 from collections import Counter
 import gzip
+from hashlib import sha256
 from itertools import combinations, product
 import json
 import os
@@ -10,7 +11,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from baseline import baseline
-from exact.local_driver import restrict
+from exact.local_driver import check_pressure, restrict
 from verification.lean_cnf_bridge import ROOT, VERSION, check, progress
 from verification.lean_lrat_ranges import RAMSEY_FILES, sha
 from verification.lean_numbered_tape import DECODER_RUN, RANGE
@@ -95,12 +96,57 @@ def audit(decoder, controls):
                 raise ValueError("Reversing an early representative passed validation")
             controls = False
         families[action[0]] += 1
-        records.append({"action": action, "comparisons": len(short),
+        pair_hash = sha256(json.dumps(short, separators=(",", ":")).encode("ascii")).hexdigest()
+        records.append({"action": action, "comparisons": len(short), "pair_sha256": pair_hash,
                         "changed_edges": sum(i != j for i, j in full)})
     if seen != actions.keys() or families != {"outside_swap": 91, "root_stabilizer": 32}:
         raise ValueError("Archived action catalogue is incomplete")
     return {"edge_variables": len(edges), "fixed_units": len(fixed), "families": families,
             "comparisons": sum(row["comparisons"] for row in records), "actions": records}
+
+
+def audit_archives():
+    """Use the shared slot only for the lightweight concrete certificate check."""
+    caps = restrict(memory_mib=192, minimum_mib=128)
+    print("local caps", json.dumps(caps), flush=True)
+    out = RAMSEY_FILES / "lex-preservation-audit" / os.environ["ORX_RUN_ID"]
+    out.mkdir(parents=True, exist_ok=False)
+    progress("verify", 0, 1)
+    print("1024 five-vertex colourings and K11,11", baseline(), flush=True)
+    progress("verify", 1, 1)
+
+    archive = RAMSEY_FILES / "degree-ten-semantic-decoder" / DECODER_RUN
+    catalog = json.loads((archive / "report.json").read_bytes())
+    expected = [[1, 4], [5, 9], [10, 12], [13, 15], [16, 20], [21, 25]]
+    if [row["range"] for row in catalog["cases"]] != expected:
+        raise ValueError("Missing or reordered degree-ten interval")
+    progress("audit", 0, len(expected))
+    records = []
+    shared = None
+    verified = pairs = 0
+    for step, row in enumerate(catalog["cases"], 1):
+        check_pressure()
+        decoder = archive / row["decoder_file"]
+        if sha(decoder) != row["decoder_sha256"]:
+            raise ValueError("Archived decoder hash mismatch")
+        checked = audit(decoder, controls=True)
+        if shared is None:
+            shared = checked
+        elif checked != shared:
+            raise ValueError("The six leaves do not have the same ordered action catalogue")
+        count = len(checked["actions"])
+        verified += count
+        pairs += checked["comparisons"]
+        record = {"range": row["range"], "decoder_sha256": row["decoder_sha256"],
+                  "verified_actions": count, "compared_pairs": checked["comparisons"],
+                  "rejected_controls": 1}
+        records.append(record)
+        print(json.dumps(record), flush=True)
+        progress("audit", step, len(expected), verified_actions=verified, verified_pairs=pairs)
+    report = {"resources": caps, "verified_actions": verified, "verified_pairs": pairs,
+              "scope": "Concrete archived actions and compressed comparisons. Lean compilation is deferred.",
+              "shared": shared, "leaves": records, "rejected_controls": len(records)}
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 def run():
