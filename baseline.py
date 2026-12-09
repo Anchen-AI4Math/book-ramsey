@@ -35,7 +35,13 @@ def baseline():
 
 
 if __name__ == "__main__":
+    import os
+    if "ORX_RUN_ID" in os.environ:
+        from exact.local_driver import restrict, run
+        print("Local resource limits", json.dumps(restrict()), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}')
     result = baseline()
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))
     print('::orx:: {"phase":"verify","step":1,"of":1,"m":{"witness_order":22,"violated_spines":0}}')
+    if "ORX_RUN_ID" in os.environ:
+        run()
