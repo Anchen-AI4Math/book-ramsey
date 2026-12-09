@@ -6,8 +6,10 @@ from pathlib import Path
 import shutil
 import sys
 import subprocess
+import tempfile
+import time
 
-from exact.local_driver import check_pressure, restrict
+from exact.local_driver import check_pressure, free_bytes, restrict, RESERVE, MIB
 from exact.lrat import read_cnf, replay, text_steps
 from verification.eight_cycle_kernel_leaf import ARCHIVE, HASHES, LEAF, ROOT
 
@@ -66,8 +68,46 @@ def build(out):
             "refutation_sha256": hashlib.sha256(proof.read_bytes()).hexdigest()}
 
 
+def kernel_check(out):
+    base = ARCHIVE / "lean-eight-cycle-leaf/987b8c6c-0c78-4b67-9f70-2c67e6d4b3dd/ArchivedEightCycleLeaf.lean"
+    if hashlib.sha256(base.read_bytes()).hexdigest() != "eee1eb8a83ce024253f367052babd8c2de02be79b8a8ab5000f2cf37d2c64e69":
+        raise ValueError("Archived Lean formula source changed")
+    lean = Path.home() / ".elan/toolchains/leanprover--lean4---v4.33.1/bin/lean.exe"
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        shutil.copyfile(base, work / base.name)
+        shutil.copyfile(out / "EightCycleEssentialRows.lean", work / "EightCycleEssentialRows.lean")
+        names = ["matches_archive", "selected_size", "selected_unsat"]
+        (work / "Inspect.lean").write_text("import EightCycleEssentialRows\n" + "".join(
+            f"#print axioms EightCycleEssential.{name}\n" for name in names), encoding="utf8")
+        for module in ("ArchivedEightCycleLeaf", "EightCycleEssentialRows", "Inspect"):
+            check_pressure()
+            log = out / (module + ".log")
+            with log.open("wb") as stream, subprocess.Popen(
+                    [lean, "-j1", "-o", module+".olean", module+".lean"], cwd=work,
+                    env=dict(os.environ, LEAN_PATH=td, LEAN_NUM_THREADS="1"),
+                    stdout=stream, stderr=subprocess.STDOUT) as proc:
+                deadline = time.monotonic() + 60
+                try:
+                    while proc.poll() is None:
+                        check_pressure()
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(module)
+                        time.sleep(.2)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                if proc.wait():
+                    raise RuntimeError(f"{module} failed; see {log}")
+        audit = (out / "Inspect.log").read_text(encoding="utf8")
+        if not all(name in audit for name in names) or "sorryAx" in audit or "Lean.ofReduceBool" in audit:
+            raise ValueError("Kernel import audit failed")
+        return names
+
+
 def run():
-    caps = restrict(144, 80)
+    kernel_possible = free_bytes() >= RESERVE + 600 * MIB
+    caps = restrict(850, 600, concurrent_jobs=1) if kernel_possible else restrict(144, 80)
     print("local resources", caps, flush=True)
     env = os.environ.copy()
     env.pop("ORX_RUN_ID", None)
@@ -75,7 +115,16 @@ def run():
     out = ARCHIVE / "eight-cycle-three-positive" / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
     report = build(out)
+    report["kernel_theorems"] = []
+    result_file = out / "result.json"
+    result_file.write_text(json.dumps(report, indent=2), encoding="utf8")
     print(json.dumps(report), flush=True)
-    (out / "result.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     print("::orx:: " + json.dumps(dict(phase="core", step=1, of=1, m=dict(
         certified_unsat=1, deletion_models=report["deletion_models"]))), flush=True)
+    if kernel_possible:
+        report["kernel_theorems"] = kernel_check(out)
+    else:
+        print("Kernel stage deferred to preserve 2048 MiB of available memory.", flush=True)
+    result_file.write_text(json.dumps(report, indent=2), encoding="utf8")
+    print("::orx:: " + json.dumps(dict(phase="kernel", step=int(kernel_possible), of=1, m=dict(
+        kernel_theorems=len(report["kernel_theorems"])))), flush=True)
