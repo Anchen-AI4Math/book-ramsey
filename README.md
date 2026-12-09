@@ -1,5 +1,11 @@
 # Book Ramsey numbers · 书图 Ramsey 数
 
+## V1 computational proof
+
+The author-review manuscript derives **R(B₃,B₁₀) = 25** from the previously known order-24 witness and an exhaustive exclusion at order 25. It is independent of the ongoing Lean formalization. [Manuscript](publication/v1/paper.pdf) · [Audit](publication/v1/audit-report.md) · [Replay instructions](publication/v1/reproducibility.md) · [Results](publication/v1/computational-results.csv)
+
+Run `python publication/v1/check_witness.py` for the lower bound. The order-25 proof uses the separate archive `order25-evidence.zip` and the V1 formula-rebuild supplement. Both are included in the offline reviewer kit. The following original checkpoint describes the independent order-26 result.
+
 We study red/blue edge colourings that avoid a red book with 3 pages and a blue book with 10 pages. An independently checked integer certificate excludes **every colouring on 26 vertices**. Together with the published 24-vertex witness this gives **25 ≤ R(B₃,B₁₀) ≤ 26**. The global upper bound is computer-assisted. The Lean kernel has separately checked the lower-bound witness and the general book criterion.
 
 ## Reproduce the upper bound

@@ -1,0 +1,661 @@
+\section{Degree reductions at order 25}\label{sec:degree-reductions}
+
+Call a red graph feasible if its red edges have at most two red pages
+and its blue edges at most nine blue pages. Write \(d(v)\) for red degree
+and \(c(u,v)\) for the number of common red neighbors. For a blue pair
+\(uv\) on 25 vertices, inclusion--exclusion gives \(23-d(u)-d(v)+c(u,v)\)
+blue pages. Thus the red-codegree capacities are
+\begin{equation}\label{eq:degree-capacity}
+ U(u,v)=\begin{cases}2,&uv\text{ red},\\ d(u)+d(v)-14,&uv\text{ blue}.\end{cases}
+\end{equation}
+The red graph on the red neighborhood of any vertex has maximum degree two.
+
+\subsection{The upper degree bound}
+
+Suppose a vertex \(v\) has at least 13 red neighbors. Take 13 of them as
+\(S\) and any nine other vertices as \(T\), excluding \(v\).
+Write \(H=G[S]\) and let \(e,i,\tau\) denote its red edges, isolated
+vertices and triangles. Count pages in \(T\) on spines in \(S\), with
+red pages weighted twice. If \(z\in T\) has blue neighbor set \(B\subset S\)
+of size \(b\), its contribution is
+\[
+ 2e-2\sum_{u\in B}d_H(u)+e(H[B])+\binom b2
+ \ \ge\ 2e-4b+\binom b2\ \ge\ 2e-10.
+\]
+The last step uses \((b-4)(b-5)\ge0\) for integers. The red spines
+already have page \(v\) and use \(3\tau\) pages in \(S\), leaving
+at most \(e-3\tau\) red pages in \(T\). Blue capacity in \(T\) is at most
+\[
+ \sum_{uw\ \mathrm{blue\ in}\ S}
+       (d_H(u)+d_H(w)-c_H(u,w)-2)
+   =18e-117-3i+3\tau.
+\]
+Indeed, the degree terms sum to \(\sum_u d_H(u)(12-d_H(u))\).
+The sum of the blue-spine codegrees counts \(\sum_u\binom{d_H(u)}2-3\tau\)
+length-two paths. Finally \(\sum_u d_H(u)^2=6e-2(13-i)\).
+The lower bound \(18e-90\) thus exceeds the weighted capacity
+\(20e-117-3i-3\tau\) by at least one, since \(e\le13\).
+This proves \(\Delta(G)\le12\).
+
+For a vertex \(v\) of maximum degree \(d\), let \(S=N_R(v)\),
+\(T=V\setminus(S\cup\{v\})\), \(t=24-d\), and \(J=G[T]\).
+Each component of \(H\) is a path or a cycle, including isolated vertices
+as one-vertex paths. Enumerating the multisets of components by size and
+kind therefore gives all rooted neighborhoods. Each \(z\in T\) has a
+red attachment \(A_z\subseteq S\) and a blue attachment \(B_z=S\setminus A_z\).
+Write \(k_z=|A_z|,\ b_z=|B_z|,\ j_z=d_J(z)\). The blue root spine has
+\(t-1-j_z\) blue pages, so
+\[
+ \max(0,t-10)\le j_z\le\min(t-1,d-k_z).
+\]
+The other local bounds are the red degree budget \(d-1-d_H(s)\) for
+each \(s\in S\), and the residual page capacity on each spine in \(S\)
+after subtracting its pages in \(S\cup\{v\}\). A negative residual
+excludes \(H\). A zero residual excludes every attachment using that
+spine. An attachment is also discarded if some blue spine \(sz\), with
+\(s\in B_z\), already has ten blue pages within \(B_z\).
+
+For \(d=12,\ t=12\), there are 232 component multisets. The internal page
+test excludes 106. For one more profile the weighted incidence argument
+above applies with the modified sizes. The lower bound is \(24e-120\),
+and the upper bound is \(17e-30-3i-3\tau\). The latter uses the sum of
+blue capacities \(15e-30-3i+3\tau\) for \(S\) of size 12. The difference
+is \(7e-90+3i+3\tau>0\) in that profile. For the other 125 profiles,
+the certificates combine the local degree and spine bounds with
+positive integer weights. If \(f(A_z)\) is the weighted charge and \(C\)
+the weighted capacity, validity gives \(\sum_z f(A_z)\le C\).
+The checker evaluates \(t f(A)-C\) on every admissible mask \(A\) and
+verifies that the minimum is strictly positive. Summing the scores
+over the actual \(t\) attachments contradicts the capacity bound.
+
+For \(d=9,10,11\), two additional budget rows are used. Let \(P_S\)
+count monochromatic triangles on two vertices of \(S\) and one of \(T\),
+and \(P_T\) those on one vertex of \(S\) and two of \(T\).
+The former is a sum of per-attachment counts. If \(y_s\) counts blue
+neighbors of \(s\) in \(T\), then
+\[
+ 2P_T=\sum_{z\in T}(d-2b_z)j_z+2\sum_{s\in S}\binom{y_s}{2}.
+\]
+For each \(s\), its monochromatic triangles contribute
+\(e(J)-\sum_{z:sz\ {\rm blue}}j_z+\binom{y_s}{2}\), which proves the identity.
+For any integer \(a\), a lower bound for the last term in the displayed
+identity is \(2a\sum_z b_z-2d\binom{a+1}{2}\).
+The crossing-spine capacity gives \(2(P_S+P_T)\le9dt-7\sum_z k_z\).
+On spines in \(T\), the blue root page leaves
+\[
+ 3M_T+P_T\le8\binom t2-6e(J),\qquad
+ 3M_T=3\binom t3-\tfrac32\sum_z j_z(t-1-j_z),
+\]
+where the equality counts mixed wedges to obtain the number \(M_T\) of
+monochromatic triangles. Substitute the lower bounds and minimize each
+remaining per-mask term over the permitted integer \(j_z\).
+The resulting rows have the same capacity form as the local bounds and
+admit the same integer certificate check. Of the \(70,106,156\)
+profiles for \(d=9,10,11\), respectively, the check excludes \(53,98,156\).
+In particular every feasible graph has \(\Delta(G)\le10\).
+
+On 25 vertices the same mixed-wedge count and the total spine capacity
+give
+\begin{equation}\label{eq:degree-goodman}
+ \sum_v F(d(v))\le0,\qquad F(d)=3d^2-65d+336.
+\end{equation}
+Indeed, \(3(\binom{25}{3}-\tfrac12\sum_v d(v)(24-d(v)))\le
+9\binom{25}{2}-7|E(G)|\). Since \(F(d)>0\) for \(0\le d\le8\),
+only maximum degrees nine and ten remain.
+
+\subsection{The lower degree bound}
+
+Every vertex has a blue neighbor. Equation~\eqref{eq:degree-capacity}
+and the weaker maximum-degree bound 11 imply \(\delta\ge3\).
+The certificates for \(\delta=3,4,5,6,10\) use an ordered sample of
+six vertices with the first fixed at a vertex of minimum degree \(\delta\).
+Condition on the first \(k\) vertices, with \(k=4\) or \(5\). For a
+root vertex or spine \(a\), let \(I_a(x)\) indicate a neighbor or page
+of the relevant color among the \(m=25-k\) other vertices. Write
+\(K_a=\sum_x I_a(x)\) and \(C_a\) for the residual capacity after
+subtracting the known neighbors or pages in the first \(k\) vertices.
+Use red degree ceilings \(\delta\) at the fixed vertex and 11 elsewhere,
+blue degree ceiling \(24-\delta\), and the usual spine capacities.
+The five-vertex rows estimate \(K_a-C_a\). The four-vertex rows estimate
+\(-(C_a-K_a)(C_b-K_b)\) or \(-(K_a-\ell)(K_a-\ell-1)\) for integral \(\ell\).
+The estimate of \(K_a\) is \(mI_a(x)\), and that of \(K_aK_b\) is
+\(mI_a(x)I_b(x)+m(m-1)I_a(x)I_b(y)\) for the next two draws \(x,y\).
+These identities follow by expanding the product into equal-index and
+distinct-index terms. Each row is active on one prescribed ordered
+root pattern and has nonpositive expectation.
+
+The checker visits all \(2^{15}\) labeled six-vertex graphs and sums the
+integer weighted rows over each orbit of permutations fixing the first
+vertex. Graphs containing a red three-page book or exceeding \(\delta\)
+in red degree at the first vertex have probability zero and may be
+omitted. Each labeled graph in an orbit has the same probability.
+The minimum orbit sums for the five cases are \(107129528902\),
+\(117317457786\), \(20154674573\), \(3556019832\), and \(105301910\),
+respectively. Strict positivity contradicts nonpositive expectation.
+Thus every feasible graph has red degrees in \(\{7,8,9,10\}\).
+
+\section{Excluding maximum red degree nine}\label{sec:degree-nine}
+
+In this branch one can strengthen the lower degree bound directly.
+For a root of red degree \(r\), every one of its \(24-r\) blue neighbors
+has at least \(14-r\) red neighbors in the blue neighborhood and at
+most \(r-5\) red neighbors in the red neighborhood. This forces \(r\ge5\)
+and bounds the sum of degrees in the red neighborhood by
+\(3r+(24-r)(r-5)\). Use \(F(d)\ge168-20d\) there, from
+\(3(d-7)(d-8)\ge0\), and \(F(d)\ge-6\) elsewhere off the root.
+For \(r=5,6,7\) the respective lower bounds on the sum in
+\eqref{eq:degree-goodman} are \(512,234,2\). Every vertex in this
+branch therefore has degree eight or nine.
+
+Let \(A\) be the set of \(x\) degree-eight vertices and \(k_z=|N_R(z)\cap A|\).
+By \eqref{eq:degree-goodman} and parity, \(14x-150\le0\) and \(225-x\)
+is even. For \(u\in A\), summing red codegrees incident with \(u\) gives
+\(64-k_u\) by counting non-returning red two-step walks. Its red spines
+contribute \(16-2p_u\), where \(p_u\) is the number of path components
+in its red neighborhood. The \(x-1-k_u\) low and \(17-x+k_u\) high blue
+partners contribute at most two and three per pair, respectively. Thus
+\begin{equation}\label{eq:degree-low-path}
+  2k_u\ge x-1+2p_u .
+\end{equation}
+If \(x=9\), then \(k_u\ge4\) on \(A\). Counting common red neighbors
+of low pairs gives \(\sum_z\binom{k_z}{2}\le2\binom92=72\).
+On \(A\) use \(\binom{k}{2}\ge2k-2\) and elsewhere
+\(\binom{k}{2}\ge2k-3\). Since \(\sum_z k_z=72\), the lower bound is
+78. Hence \(x=7,5,3,1\), giving 109, 110, 111 and 112 red edges.
+
+An attachment design records the graph on low vertices and the
+multiset of red neighbor masks of the high vertices into this graph.
+Exterior labels are interchangeable before a mask is fixed.
+Taking orbits under the stated permutations only chooses representative
+labels for an isomorphism-invariant problem.
+
+\subsection{109 and 110 red edges}
+
+For \(x=7\), \eqref{eq:degree-low-path} gives minimum internal degree
+three, and \(\sum_z\binom{k_z}{2}\le42\) with \(\sum_zk_z=56\).
+Use \(\binom{k}{2}\ge k+2[k\ge4]\) on \(A\) and
+\(\binom{k}{2}\ge k-1\) off \(A\). At most two low vertices can have
+internal degree at least four. If two do, parity forces opposite
+parities, and degrees four and five already give lower bound \(45\)
+for the binomial sum (use \(k-1\) off \(A\)). If one does, parity
+requires degree four or six, and degree six gives lower bound \(47\).
+Parity also excludes seven internal degrees of three. Thus the
+internal degrees are \(3^6,4\). Each of the six degree-three vertices
+is tight on every incident pair by equality in \eqref{eq:degree-low-path}.
+In particular all 21 low pairs have codegree two. The 18 exterior
+vertices have \(\sum k_z=34\) and \(\sum\binom{k_z}{2}=18\).
+A high vertex with \(k_z=0\) has codegree sum 72 but capacity
+\(9\cdot2+7\cdot3+8\cdot4=71\). Consequently
+\(\sum_z(\binom{k_z}{2}-k_z+1)=2\) over the high vertices and their
+attachment sizes are two threes, twelve twos and four ones.
+Put the unique internal degree-four vertex at label six, with its
+neighbors at labels \(0,\ldots,3\). Choose the remaining seven edges
+on labels \(0,\ldots,5\) and check degrees and internal codegrees.
+For each of the three graphs modulo the \(4!\,2!\) cell permutations,
+choose an unordered pair of triple masks with repetition. The tight
+low-pair codegrees force every pair-mask count, and the degrees
+force singleton counts. Reject negative counts and inconsistent totals.
+The 70 attachment multisets reduce to 19 representatives under the
+stabilizers of the three low graphs.
+
+For \(x=5\), the internal minimum is two. Write \(n_j\) for the number
+of low vertices with internal degree \(j\). The total codegree deficit
+at a low vertex \(u\) is \(2k_u-4\), using \eqref{eq:degree-capacity}
+and the two-step count. Let \(g_{uv}=2-c(u,v)\) on low pairs.
+Subtract the internal contributions to the codegrees and to the
+incidence sum. The exterior mask sizes then satisfy
+\[
+ \sum_{z\notin A}\left(\binom{k_z}{2}-k_z+1\right)
+      =n_2-2n_4-\sum_{\{u,v\}\subset A}g_{uv}.
+\]
+The left side is nonnegative and the right side is at most five, so
+size-five masks are impossible. Enumerate low graphs up to the five
+low labels, then the low-pair deficits within the individual pair
+and vertex budgets. Enumerate the multiset of triples and quadruples
+within the remaining budget (cost one or three). The pair counts
+follow by subtracting internal codegrees, deficits and the chosen
+larger masks from two. The singletons follow from the degrees and
+the empty masks pad the list to 20. Canonicalization by low permutations
+yields 37 cases from 136 designs on the chosen low graphs. One case
+requires four leaves, according to the number \(0,1,2,3\) of red edges
+among its three empty-mask vertices. For any such vertex the capacity
+is 73 and the two-step sum is 72. Its red-spine deficit is even
+(\(18-2e(G[N_R(z)])\)), so the unit deficit is on a blue spine.
+This justifies the extra deficit flags used in the four formulas.
+
+\subsection{111 red edges}
+
+With three low vertices, \eqref{eq:degree-low-path} leaves a low path
+or triangle. Write \(u,m,w\) for the low path, with middle vertex \(m\).
+At either endpoint the red-codegree sum is \(7+7\cdot8=63\).
+The eight red partners have capacity two each, the blue low partner
+has capacity two, and the fifteen blue high partners have capacity
+three each, for a total of 63. Thus every endpoint pair is tight.
+The exterior shared counts for \(um,mw,uw\) are \(2,2,1\)
+respectively, because \(m\) is the sole common low neighbor of \(u,w\).
+Let \(t\) be the unique exterior common red neighbor of \(u,w\) and
+let \(b=[mt\text{ red}]\). The triple mask occurs \(b\) times.
+Subtracting it from the shared counts determines the double masks.
+The respective exterior red degrees \(7,6,7\) then determine the
+singleton counts, and the empty mask fills out the list of 22 high
+vertices.
+
+Partition the other high vertices into \(X\), red to \(u\) only
+among the two endpoints, \(Y\), red to \(w\) only, and \(Z\), blue
+to both. For a high vertex \(v\ne t\), let \(A,M,C\) be its red
+indicators to \(u,m,w\), and set \(h=[vt\text{ red}]\).
+In the spine \(uv\), the capacity is \(3-A\), its common low
+contribution is \(M\), and its exterior common neighbors lie in
+\(X\cup\{t\}\). The analogous calculation uses \(Y\cup\{t\}\) for
+\(wv\). The exterior degree of \(v\) is \(9-A-M-C\).
+Subtracting the first two counts from this degree, while counting
+\(vt\) only once, gives the formula constraints
+\begin{align}
+ d_X(v)+h&=3-A-M,& d_Y(v)+h&=3-C-M, \nonumber\\
+ d_Z(v)+(1-h)&=4+M. \label{eq:degree-path-group-counts}
+\end{align}
+For \(t\), the red spines to \(u,w\) give \(d_X(t)=d_Y(t)=2-b\).
+Its exterior degree is \(7-b\), so \(d_Z(t)=3+b\).
+The spine \(mt\) already has common red neighbors \(u,w\),
+and its red-codegree cap is \(3-b\). Thus at most \(1-b\) high
+vertices red to \(m\) can be red to \(t\).
+These equations are cardinality constraints on edge literals of
+the fixed-mask completion. The lower bounds on other mixed codegrees
+follow by subtracting the known low-low deficits from the total
+deficit at their low endpoint, then bounding each unknown deficit
+by the remaining budget. Wherever a formula forbids a red four-clique,
+the rule follows because the four clique vertices would have degree
+sum at most \(33\), forcing all three lows into a clique despite
+their induced path. The \(b=1\) attachment design has one formula.
+
+For \(b=0\), both endpoints have 2-regular red neighborhoods by
+tightness. A triangle in one of these
+neighborhoods would need at least 17 red edges to the 16 external
+vertices, each of which could touch it at most once. Two four-cycles
+permit each of their 12 internal pairs at most one common red
+external neighbor, but each of the 15 high external vertices attaches
+to three vertices and must use such a pair. Both neighborhoods are
+therefore eight-cycles.
+
+Deleting \(m\) gives two induced seven-vertex paths meeting at \(t\).
+Let \(r,s\) be the shorter arm lengths at \(t\) after path reversals
+and interchange of the endpoints, with \(1\le r\le s\le3\).
+Each path has exactly two vertices red to \(m\), namely its ends,
+and four other vertices apart from \(t\). In \(Z\), seven vertices
+are blue to \(m\) and two are red to \(m\). Exactly three vertices
+of \(Z\) are red to \(t\). If \(z\) counts vertices in \(Z\) red to
+both, the midpoint constraint becomes \([r=1]+[s=1]+z\le1\).
+Thus \((1,2)\) and \((1,3)\) require \(z=0\), and
+\((2,2),(2,3),(3,3)\) each permit \(z=0,1\).
+
+In each of \(X,Y\), place the two vertices red to \(m\) at the
+ends in increasing label order and fill the other positions in
+label order with the four vertices blue to \(m\). Insert \(t\)
+at index \(r\) or \(s\) (starting at zero). These positions are
+reachable by relabeling within the fixed attachment classes.
+In \(Z\), choose the first \(3-z\) labels among those blue to \(m\)
+and the first \(z\) among those red to \(m\) as the red neighbors
+of \(t\). This supplies \(2\binom72+9=51\) unit edge clauses in
+increasing order of exterior endpoint pairs. Consecutive pairs
+on each induced path and the three edges from \(t\) to \(Z\) are
+red (15 units). All other prescribed edges are blue (36 units).
+
+For the unrefined path case, permutations among vertices of the
+same attachment preserve all fixed colors. For the eight refined
+cases the same-mask comparisons are replaced by swaps within each
+class in \(Z\) fixed by both adjacencies \(mv,tv\).
+For \(r=s=3\), reversal of either path fixes its central \(t\),
+and exchanging the paths position by position while exchanging
+\(u,w\) also preserves every prescribed color. These operations
+fix \(Z\) pointwise and give eight permutations including the
+identity. The seven additional comparisons examine the moved free
+edge coordinates in the same increasing endpoint-pair order.
+The maximum edge vector under the group generated by the swaps
+and path permutations satisfies all comparisons simultaneously.
+
+For a low triangle, each pair has one internal page and room for
+one exterior common neighbor. There are five possibilities modulo
+low permutations. There is one triple and no doubles, or no triple
+and \(0,1,2,3\) distinct doubles. To describe their completions,
+write \(S_i\) for the six exterior neighbors of low vertex \(i\),
+\(M(x)\) for the low attachment of \(x\), and \(\epsilon_i(x)\)
+for the deficit of pair \(ix\). Then
+\[
+ d_{S_i}(x)=3-|M(x)|-\epsilon_i(x).
+\]
+This subtracts the known low pages from \eqref{eq:degree-capacity}.
+The two-step sum at a low vertex is 62 and its capacity is 64.
+The deficit on red partners is even, because the red spine pages
+sum to twice the edges of the red neighborhood. A red four-clique
+must contain all three low vertices, since each of 21 outsiders
+can join it at most once, bounding its degree sum by \(12+21=33\).
+
+\begin{itemize}
+\item With no doubles or triple, the two low-low deficits exhaust
+each low budget. The three sets \(S_i\) are disjoint, and
+the remaining set \(Z\) has four vertices. By the mixed degree
+identity each \(z\in Z\) has three neighbors in each \(S_i\).
+These nine neighbors exhaust its degree, so \(Z\) is red-independent.
+Every \(s\in S_i\) has two neighbors in each \(S_j\), including its
+own set. Thus each induced \(S_i\) is 2-regular and the bipartite red
+graph between each two sets is 2-regular on both sides. The formula
+uses exact sum two on the intercycle edge literals at each endpoint.
+Two triangles in \(S_i\) would permit at most two connections from
+an empty vertex, so each \(S_i\) is a six-cycle. Each cycle vertex
+has one low and six cycle neighbors, leaving two neighbors in \(Z\).
+Adjacent cycle vertices already share their low vertex and cannot
+share both vertices of \(Z\), so their two-element masks differ.
+
+An attachment to a cycle is a word of six two-element subsets of
+the four \(Z\) labels. Consecutive masks, including the last and
+first, must differ, and each label appears three times. Equivalently,
+choose one triple of cycle positions for each \(Z\) vertex with
+each position used twice. Enumerating the words and taking their
+dihedral orbits with simultaneous permutations of the four labels
+gives ten classes. A simultaneous permutation of the low vertices
+and their cycles places a least-index class first. Relabel that
+cycle and \(Z\) so its word is the stored representative. Keep the
+\(Z\) labels fixed thereafter. For each later cycle the admissible
+words comprise one lexicographically least word per dihedral orbit with the \(Z\)
+labels held fixed, in any class whose index is at least that of the first.
+Thus the selector list includes each remaining possibility up to
+an independent relabeling of that cycle. A disjunction of its
+selectors requires a word to be chosen, and for each selector
+the 24 implication clauses force the four \(Z\) edge colors at
+each of its six positions. The two later cycles can be interchanged
+with their low vertices after orientation to order their edge
+words lexicographically. The selector lists, fixed cycle colors
+and intercycle degree constraints are invariant under that swap.
+This proves that every completion satisfies one of the ten formulas
+after relabeling and assigning its selected words.
+\item With one double, two of the sets \(S_i\) are disjoint, one
+containing the double and one consisting of singletons. Each of
+their low roots has a red deficit on a low-low pair, so its incident
+blue pairs are tight by parity and the total deficit of two.
+The displayed mixed degree identity counts the cut as 11 from
+the side containing the double and 12 from the other.
+\item With two doubles \(p,q\) on \(ab,ac\), let \(B,C\) be the
+singleton sets at \(b,c\) and \(X\) the four singletons at \(a\).
+Let \(m_i\) count doubles in \(S_i\), giving \(m_a=2\) and
+\(m_b=m_c=1\). These are the high deficit budgets, since the two
+low-low deficits at \(i\) sum to \(2-m_i\).
+The sum of \(3-|M(x)|\) over \(S_i\) is \(12-m_i\).
+Counting incidences between \(S_i,S_j\) in both directions gives
+\[
+ \sum_{x\in S_j}\epsilon_i(x)-\sum_{x\in S_i}\epsilon_j(x)=m_i-m_j.
+\]
+The disjoint sets \(S_b,S_c\) each require at least one unit of
+\(\epsilon_a\), so both sums equal one and \(\epsilon_b,\epsilon_c\)
+vanish on \(S_a\). Parity and the deficit of the red pair \(bc\)
+force the unit at \(b\) onto a red partner in \(B\), and similarly
+at \(c\) onto \(C\). In \(N_R(b)\) the path \(c,a,p\) must extend
+from \(p\) to a unique first vertex of \(B\) because \(bp\) is
+tight. Its other endpoint is the unique deficient vertex in \(B\).
+Every remaining component is a cycle of length at least four,
+as a red four-clique requires a triple attachment. Thus each of
+\(B,C\) induces a rooted five-vertex path or a four-cycle and an
+isolated root. The red neighborhood at \(a\) contains the four-vertex
+path \(p,b,c,q\). Every vertex of \(X\) has degree two in this
+neighborhood, because the two high deficits at \(a\) lie in the
+disjoint \(S_b,S_c\). The only configuration with \(X\) separated
+from that path has \(X\) forming a four-cycle, whether or not \(pq\)
+closes the other component. Since \(pc\) is tight, \(p\) then has one
+red neighbor in \(C\cup\{q\}\), and tightness at \(bp\) gives one
+neighbor in \(B\). Together with its two low neighbors these leave
+five required red neighbors in the six empty vertices. The same
+holds for \(q\), giving at least five common red neighbors including
+\(a\). Thus the path at \(a\) extends through
+all four \(X\) vertices to close an eight-cycle. The two double rows
+have four neighbors each in the empty set. Their intersection has
+size \(t\in\{2,3\}\), with the upper bound reduced by any shared marked
+vertices in \(B,C\). Each rooted five-set has seven possible marked
+shapes (five path positions or two cycle/isolated positions modulo
+its stabilizer), two of which mark the root. Interchange of the
+two outer roots identifies the two orders. For \(t=2\) the pair
+cap excludes simultaneous root marks, leaving \(\binom82-\binom32=25\)
+shape pairs. For \(t=3\) both marks must be away from the roots,
+leaving \(\binom62=15\). Enumerating the remaining deficit positions
+gives total weight \(40\cdot25\). Exact degree margins, codegree-sum
+bounds and row trees exclude these placements.
+\item With a triple, it and the three lows form a red four-clique.
+Every other vertex has exactly one red clique neighbor, by the
+exterior degree sum of 21. The three low groups have size five,
+and the group at the triple has size six. Every member of the
+six-set has two red neighbors in each of the four groups, by the
+clique spine bounds and its exterior degree of eight. Its own
+group is a six-cycle, since a triangle would give a second red
+four-clique. In each five-set three vertices attach to two members
+of the cycle and two vertices attach to three. The three five-sets
+use all 27 available exterior codegree slots on cycle pairs
+(capacities \(1,2,3\) at distances \(1,2,3\)). Enumerate each
+five-set's two triples and three pairs as multisets with two uses
+of each cycle vertex. Keep triples of five-set designs whose pair
+counts give precisely the capacity vector. Cycle symmetries and
+permutations of the three low groups leave 14 incidence representatives,
+all covered by row trees.
+\item With three doubles, they are pairwise blue. If, for example,
+the doubles on \(ab,ac\) were red to each other, the low-spine bounds
+would force both to have at least five red neighbors in the seven
+empty vertices. Their common red neighbor \(a\) and at least three
+common empty neighbors exceed the red bound. For each four-vertex
+singleton set \(X_i\), every double has at most one red neighbor
+there. If a double red to \(i\) misses \(X_i\), the even red deficit
+at \(i\) takes the full budget of two, so the opposite double must
+meet \(X_i\). Thus the active doubles in \(X_i\) are either the two
+incident with \(i\), or a set containing the opposite double.
+Set partitions of the active doubles specify shared targets in
+\(X_i\), with 12 choices per group. Enumerate the multisets of
+seven masks in the empty group with remaining column degrees and
+at most three shared exterior red neighbors for every double pair.
+There are 1,861 placements modulo permutations within groups and
+350 orbits under the six simultaneous permutations of low groups
+and double labels. The initial trees and margin checks exclude
+349. For representative 344, the remaining low deficit budgets
+are split into integer entries for the four free groups at each
+low vertex. Check the diagonal entries against all graphs on four
+vertices and require equal cut totals from both sides off the
+diagonal. The 24 resulting distinct tables cover every completion.
+Replay subtracts the actual row deficits from each table and excludes
+all 24.
+\end{itemize}
+
+\subsection{112 red edges}
+
+The unique low vertex has red-codegree sum 64 and the same capacity,
+so its eight red neighbors induce a 2-regular graph. Every outside
+vertex attaches to a triple, and every cycle vertex requires six
+appearances. A triangle requires 18 appearances but can use at most
+one slot in each of 16 triples. For two four-cycles each within-cycle
+pair has capacity at most one exterior appearance and 16 triples
+compete for 12 pair slots. Thus the low neighborhood is an eight-cycle.
+Cycle pairs at distances \(1,2,3,4\) have capacities \(1,2,3,3\).
+
+The dihedral triple orbits have representatives \(012,013,014,024,025\)
+on cyclic labels. Each rotation of \(025\) has a different
+distance-two pair and may occur at most twice. First enumerate its
+multiplicities \(0,1,2\), taking a dihedral representative. Triples
+of type \(012\) use disjoint pairs of consecutive cycle edges.
+For each remaining edge choose one of the four triples of types
+\(013,014\) containing it, or leave it unused. Only type \(024\)
+remains. In each four-vertex parity class the residual counts
+\(r_i\) force \(m=\sum_i r_i/3\) triples and multiplicity \(m-r_i\)
+of the triple omitting \(i\). Test integrality, nonnegativity and
+the pair bounds. Quotient the extensions by the stabilizer of the
+\(025\) multiplicities. This covers all \(254684\) valid mask multisets
+on the labeled cycle and gives \(16113\) representatives.
+Each exterior vertex needs six exterior red neighbors. Replaying a row
+tree for each representative excludes the full case.
+
+\subsection{Grouped row tests}
+
+For a fixed group \(H\), write \(d_H(v)=|N_R(v)\cap H|\).
+Internal target degrees must sum to an even number, and disjoint
+groups \(H,L\) must have equal directed totals
+\(\sum_{u\in H}d_L(u)=\sum_{v\in L}d_H(v)\).
+Pair codegrees sum to \(\sum_z\binom{d_H(z)}2\) within a group and
+\(\sum_z d_H(z)d_L(z)\) across disjoint groups, by counting pairs
+of red neighbors of each \(z\). If two groups have prescribed red
+degrees \(d_H^*,d_L^*\), then their combined pair capacity is
+\[
+ (d_H^*+d_L^*-14)N-(d_H^*+d_L^*-16)e_{\rm red},
+\]
+where \(N\) is the number of relevant unordered pairs and \(e_{\rm red}\)
+is their red edge count. The blue coefficient is two, three or four
+for low--low, low--high or high--high pairs, respectively. Replacing
+a blue pair by a red pair lowers the capacity by zero, one or two.
+
+\begin{itemize}
+\item \texttt{triangle\_five.py}, two doubles. For a free vertex \(x\),
+let \(s_x\) indicate a singleton attachment and \(p_x,q_x\)
+indicate known red edges to the two doubles \(p,q\). Denote its
+three low deficits by \(\epsilon_a(x),\epsilon_b(x),\epsilon_c(x)\).
+In a fixed placement these are known: the two flags in \(B,C\)
+mark the units at \(a\), and the deficient endpoints of the two
+rooted five-sets mark the units at \(b,c\). The exact red row targets
+into \(X,B,C\) are
+\[
+ 3-s_x-p_x-q_x-\epsilon_a(x),\qquad
+ 3-s_x-p_x-\epsilon_b(x),\qquad
+ 3-s_x-q_x-\epsilon_c(x).
+\]
+Subtract these and \(s_x+p_x+q_x\) from nine for the target into the
+empty group. The code checks the target ranges, the rows already
+fixed in their own singleton groups, degree parity and cut equality.
+For each group of size \(h\) with internal degree sum \(D\),
+the pair capacity is \(4\binom h2-D\). For groups of sizes \(h,l\)
+with crossing red count \(E\), it is \(4hl-2E\). All 25 vertices
+contribute to the sums of pair codegrees, including the vertices
+with fixed rows. For a candidate row of \(x\), its sum of codegrees
+to other vertices of \(H\) is
+\(\sum_{z\in N_R(x)}d_H(z)-[x\in H]d(x)\). This must fit the
+capacity \(4(|H|-[x\in H])-2d_H(x)\) for the high group \(H\).
+
+\item \texttt{triangle\_six.py}, one triple. The clique and the
+six-cycle have full known rows after fixing the incidence
+representative. A free vertex \(x\) in a five-set has one clique
+neighbor and \(|Q(x)|\) cycle neighbors, so its row among the
+15 free vertices has size \(8-|Q(x)|\), with \(x\) excluded.
+For each vertex \(f\) of the known core \(F\), define its free-pair
+deficit budget by
+\[
+ B_f=\sum_{y\ne f}U(f,y)-\sum_{z\in N_R(f)}(d(z)-1)
+      -\sum_{y\in F\setminus\{f\}}
+           \bigl(U(f,y)-c(f,y)\bigr).
+\]
+All terms on the right are fixed. If \(K(f,x)\) is the number of
+known common red neighbors in the core, then the intersection of
+the candidate row with \(N_R(f)\) among the free vertices has size
+between \(U(f,x)-K(f,x)-B_f\) and \(U(f,x)-K(f,x)\).
+This uses capacity three for a low--high blue pair and four for a
+high--high blue pair. For free--free pairs the replay intersects
+the two completed rows and checks the shared spine color and
+its capacity. The direct checker counts blue pages by complements,
+using 14 other free vertices for a blue core--free spine and 13
+for a blue free--free spine.
+
+\item \texttt{triangle\_seven.py}, \texttt{triangle\_seven\_last.py}
+and \texttt{triangle\_seven\_rows.cpp}, three doubles.
+The six fixed core vertices are the three lows and three doubles.
+With \(R_i(x)=U(i,x)-K(i,x)\), the row target from free \(x\) into
+the four-set \(X_i\) is \(R_i(x)-\epsilon_i(x)\).
+Write \(D_{i,H}=\sum_{x\in H}\epsilon_i(x)\) for a group total.
+The table entries sum to \(B_i\) along each low row, and opposite
+off-diagonal cuts must satisfy
+\[
+ \sum_{x\in X_j}R_i(x)-D_{i,X_j}
+     =\sum_{x\in X_i}R_j(x)-D_{j,X_i}.
+\]
+For each diagonal the left target sum into \(X_i\) equals twice
+the number of red edges in its four-vertex graph. The preparation
+enumerates its 64 possible graphs, checking the low--high
+capacities and excluding red triangles in the low neighborhood
+that would form a forbidden four-clique. In the original cases the
+checker keeps every graph supported by any feasible table, and
+uses the largest allowed entry for each group as an upper bound.
+The final case fixes one table per tree, so the corresponding
+budgets must be exhausted. At every step a row must admit a
+supported graph in each four-set, preserve the compatibility
+tests with previously assigned rows, and leave nonnegative deficits
+from all six core vertices. In checking support, the common red
+neighbors already fixed in the core or in the specified four-set
+give a lower bound that must fit the red or blue pair capacity.
+A red pair is also ruled out if two of those known common red
+neighbors are red to each other, since that would give a red
+four-clique.
+
+\item \texttt{cycle\_outer.py} and \texttt{cycle\_tree.py}, 112 edges.
+Let \(M_x\) be the attachment mask of exterior vertex \(x\),
+\(N_{\rm cyc}(s)\) the two cycle neighbors of \(s\), and \(C_s\) the
+set of exterior vertices whose masks contain \(s\).
+The candidate exterior row \(R_x\) of size six
+must satisfy
+\[
+ |R_x\cap C_s| \le
+ U(s,x)-|N_{\rm cyc}(s)\cap M_x|.
+\]
+This mixed-spine bound is two or four before subtracting the
+cycle contribution. For a pair of exterior rows agreeing on their
+shared spine, require \(|R_x\cap R_y|\le U(x,y)-|M_x\cap M_y|\).
+The reader expresses the blue tests in terms of actual blue pages.
+Identical masks forbid the red exterior spine, since they already
+give three common red neighbors.
+\end{itemize}
+
+\subsection{Verification of completion certificates}
+
+For a fixed design a Boolean variable represents each unfixed red
+edge. Exact degree and codegree intervals are imposed by cardinality
+counters, after subtracting the fixed contributions. High pairs use
+common-neighbor indicators for two red edges to the same point and
+the caps two and four for red and blue spines. Assigning each indicator
+its actual conjunction and each counter its actual prefix value
+extends any feasible completion to the base formula. The relaxation
+at a 109-edge leaf needs only the low-high and degree constraints.
+When same-mask swaps or fixed-color automorphisms are used, the
+lexicographically largest exterior edge string in the allowed orbit
+satisfies all the corresponding comparisons in a common coordinate
+order. This provides the implication from graph feasibility to
+satisfiability needed for each LRAT refutation.
+
+A row certificate specifies a pivot vertex at each search node.
+The checker reconstructs every eligible row, using its exact degree,
+known colors, remaining budgets and compatibility with preceding
+rows. Two assigned rows must agree on their shared edge and obey the
+spine capacity after the fixed vertices are included.
+Each eligible row has a child in increasing mask
+order, and an empty domain is a leaf. A complete compatible assignment
+would survive the tests and causes replay to fail. Replay rejects
+invalid pivots and missing or surplus certificate bytes. A cutoff or
+solver \texttt{UNKNOWN} leaves a case open until a verified replacement
+certificate covers it.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{rrrrr}
+\hline
+Red edges & Low vertices & LRAT proofs & LRAT additions & Row pivots \\
+\hline
+109 & 7 & 19 & 23850 & 0 \\
+110 & 5 & 40 & 259195 & 0 \\
+111 & 3 & 19 & 391003 & 283876 \\
+112 & 1 & 0 & 0 & 28347 \\
+\hline
+Total & & 78 & 674048 & 312223 \\
+\hline
+\end{tabular}
+\caption{Certificate replay for maximum red degree nine. LRAT additions
+and row pivots describe the certificates. Solver search-node counts and
+peak memory were not measured in the combined replay.}
+\label{tab:degree-nine-replay}
+\end{table}
+
+Table~\ref{tab:degree-nine-replay} gives the archived result. The
+\texttt{degree} and \texttt{nine} stages of the offline
+\texttt{replay.py} entry point rerun the integer checks and the
+certificate replay. The LRAT checker verifies each addition by unit
+propagation from the negation of its clause and requires a derived
+empty clause. It accepts the positive-hint subset of LRAT in the two
+archived serializations. A separate formula reconstruction checked
+the nine path and ten six-cycle DIMACS inputs byte for byte. Together
+the four certified branches exclude every feasible graph of maximum
+red degree nine.

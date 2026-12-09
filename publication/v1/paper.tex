@@ -1,0 +1,80 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\title{The exact book Ramsey number $R(B_3,B_{10})=25$}
+\author{Yuxuan Xu\\ \small School of Computer Science, Wuhan University, Wuhan, China}
+\date{Version 1, 9 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+The lower bound 25 for the Ramsey number of a three-page book against a ten-page book already follows from the two-page case. We prove $R(B_3,B_{10})=25$ by classifying a putative colouring on 25 vertices by maximum red degree. Integer neighbourhood inequalities leave maximum degree nine or ten. In the first branch the red graph has one of four edge counts. In the second, every vertex of degree ten has a red neighbourhood consisting of an eight-cycle and two isolated vertices. We describe the finite exclusions, including the correspondence between the labelled graph families and their Boolean refutations. An independent six-vertex counting certificate excludes order 26.
+\end{abstract}
+\section{Introduction}
+Write $B_s$ for the union of $s$ triangles with a common edge and otherwise distinct vertices. Rousseau and Sheehan initiated the systematic study of Ramsey numbers for pairs of books~\cite{rs}. Dai and Lin obtain infinite families on and near the diagonal by algebraic constructions~\cite{dai}. Recent exact determinations include $R(B_2,B_8)=21$ and $R(B_3,B_7)=20$ by Lidick\'y, McKinley, Pfender and Van Overberghe~\cite{lm}. Their combination of counting inequalities and finite generation illustrates the different roles of upper and lower bound computations. Wesley used block-circulant constructions and symmetry-aware enumeration, and records $R(B_2,B_{10})=25$ in Table~1 of~\cite{wesley}. Since $B_2\subset B_3$, this already gives $R(B_3,B_{10})\ge25$.
+
+On 9 December 2026 the Leaps in Bounds record~\cite{lib} listed a checked order-24 construction submitted by himin397 on 1 December, an earlier upper bound of 28 attributed to Rousseau and Sheehan, and an upper bound of 27 submitted by Ruslan Varfolomeev on 8 December. These are dates and attributions in a public certificate register. We use its non-induced containment convention. The contribution examined here is the exclusion of general colourings by structural counting and finite certificates. The witness, the book definition and the SAT proof-checking technique are prior work.
+
+\section{Spines and the lower bound}
+All graphs are simple. Let $G$ contain the red edges and let $\overline G$ contain the blue edges. Write $d_u=|N_G(u)|$ and $c_{uv}=|N_G(u)\cap N_G(v)|$. A red edge belongs to a red $B_s$ if and only if $c_{uv}\ge s$: choose any $s$ common neighbours as pages. For a blue edge on $n$ vertices the blue page count is $n-2-d_u-d_v+c_{uv}$ by inclusion--exclusion. Call a graph feasible if every red edge has at most two red pages and every blue edge has at most nine blue pages.
+
+For an explicit feasible graph use two copies of $\mathbb Z/12\mathbb Z$, with labels $i$ and $12+i$. Within the first copy take differences $\{\pm4,\pm5,6\}$, and within the second take $\{\pm1,\pm4,6\}$. Join $i$ in the first to $12+j$ in the second when $j-i\in\{6,8,9,11\}$ modulo 12. These are precisely the red edges. This is the graph of the lower certificate in~\cite{lib}. To check it, initialize one count per unordered pair. For each $i<j<k$, increment all three counts if the three edges have the same colour. Each page appears once on its spine. Of the red spines, 12 have count zero and 96 count one. Of the blue spines, 72 have count eight and 96 count nine. This accounts for all $\binom{24}{2}$ pairs. The accompanying script independently decodes the submitted graph6 word and compares its edges with the labelled list before counting. Thus $R(B_3,B_{10})\ge25$.
+
+\input{degree}
+\input{ten}
+
+\section{What a refutation establishes}
+The implication needed at each SAT leaf is that a feasible graph in that leaf admits a labelling and an extension to the auxiliary variables satisfying the formula. Relaxing a constraint can increase search time but preserves this implication. Adding a constraint requires a proof that such an extension still exists. In particular, a solver's answer for a single proposed labelling cannot exclude an isomorphism class without a labelling argument.
+
+We use the positive-hint fragment of LRAT, the labelled clausal proof format of Cruz-Filipe and colleagues~\cite{lrat}. For the refutations used here, a proof step appends a clause $C$. The following procedure describes the logical check. Input clauses receive the identifiers in DIMACS order.
+\begin{quote}\ttfamily\small
+For each addition (C, hints) in proof order:\\
+\hspace*{1em}Assume every literal of C false.\\
+\hspace*{1em}For each nonfinal hint, read its active clause.\\
+\hspace*{2em}Require a unit clause under the current assignment.\\
+\hspace*{2em}Set its remaining literal true.\\
+\hspace*{1em}Require the final hinted clause to be false.\\
+\hspace*{1em}Record C under its fresh identifier.\\
+Process deletions by retiring their clause identifiers.\\
+Accept only after deriving the empty clause.
+\end{quote}
+Unit propagation preserves all models of the assumptions. A conflict proves the implication from the active clauses to $C$, so induction over additions proves every recorded clause from the original formula. Deletion is sound because a proof from a subset is also a proof from the original assumptions. The empty clause has no model. The mathematical trust boundary also includes integer-certificate evaluation, generation of the initial clauses, and the exhaustive generation of children at non-SAT nodes. A digest identifies input bytes and has no deductive force on its own.
+
+\input{conclusion}
+
+\section{A separate check at order 26}
+Order 26 admits a shorter exclusion. For a fixed ordered $k$-vertex root ($k=4,5$), a feature $a$ counts red incidence with a specified root vertex or monochromatic completion of a root pair. More precisely, vertex incidence means that the edge from the outside vertex to the designated root vertex is red. Write $K_a$ for the number of outside vertices realizing it, $I_a(x)$ for its indicator, $m=26-k$, and $c_a$ for its remaining capacity within the degree or page bound. The thirteen-neighbour argument of Section~\ref{sec:degree-reductions} applies at order 26 as well: choose nine of the twelve vertices outside the selected thirteen and their root. It gives maximum degree at most twelve, hence the weaker cap of thirteen used by this certificate. Condition on the root, and draw distinct outside vertices $x,y$ in order. Then
+\[
+K_aK_b=\mathbb E[mI_a(x)I_b(x)+m(m-1)I_a(x)I_b(y)].
+\]
+The two summands count pairs with equal and with distinct indices. Likewise $K_a=\mathbb E[mI_a(x)]$. On a specified root, $K_a-c_a$, $-(c_a-K_a)(c_b-K_b)$ and $-(K_a-h)(K_a-h-1)$ for integral $h$ are nonpositive. Extend each expression by zero away from that root. The certificate uses the first expression with five roots and the quadratic expressions with four, so each becomes a function of an ordered six-vertex sample with nonpositive expectation.
+
+The files \texttt{certificates/order26.json} and \texttt{verification/check\_dual.py} specify the weights and their checker. The checker evaluates a positive integer combination of 104 such inequalities on all $2^{15}$ labelled six-vertex graphs. Within each isomorphism class, every labelling has equal probability in uniform ordered sampling. The smallest sum over the distinct labellings of any of the 156 classes is $1\,039\,925\,848$. Since at least one class has positive probability, the expectation is strictly positive, a contradiction. This establishes the order-26 bound independently of the entire order-25 decomposition. It also explains why a search restricted to two cyclic blocks on 26 vertices is unnecessary here.
+
+\section{Reproduction and limitations}
+The checker sources and computation ledger are available at\begin{center}\url{https://github.com/Anchen-AI4Math/book-ramsey}\end{center}The V1 proof archive is attached to the \href{https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data}{versioned data supplement}. The file \texttt{order25-evidence.zip} has SHA-256
+\begin{center}\small\ttfamily
+7f6294c9e2c3ef6b21c82b8e2aaac8c21569958962fb7ba6eb417e7abf957ca5
+\end{center}
+For the independent witness check and formula rebuild, run from the repository root
+\begin{verbatim}
+python publication/v1/check_witness.py
+python publication/v1/rebuild_111_cnfs.py order25-evidence.zip
+\end{verbatim}
+Then extract the archive into a fresh directory and run \texttt{python replay.py all} there with assertions enabled. The six stages check the manifest, witness, degree bounds, maximum-nine branch, maximum-ten roots and final intervals. Python 3.11 or newer and a C++17 compiler suffice. The V1 supplement was tested with CPython 3.14.7 on Windows 11 on an Intel Core i7-13650HX with 16 GiB of RAM. The second command rebuilds the nineteen formulas in the 111-edge case from historical sources. Replaying the certificates requires neither discovery of the integer multipliers nor access to a SAT solver. Row pivots measure the size of the replayed row certificates. Solver search-node counts were not recorded for the complete proof. The archived full replay took approximately 4 minutes 25 seconds including extraction on a single logical CPU. Peak memory was not recorded. We do not attach a performance claim to the reported project duration.
+
+A complete formalization in Lean is currently under development and is not claimed as part of the present computational proof.
+
+The path-and-cycle reduction applies whenever each red spine has at most two pages. Larger red books permit higher-degree root neighbourhoods, for which the same component description is insufficient. Even for a fixed red book, changing the blue capacity changes the degree inequalities and the feasible attachments. The finite exclusions here are specific to the stated parameters.
+
+\section*{AI assistance}
+Yuxuan Xu and AI agents jointly selected the research question. AI agents performed the literature investigation, developed and implemented the search and certificate checks, analysed the results, and drafted the manuscript. Codex agents reconstructed the proof dependencies, reviewed the implementations and regenerated selected finite cases. The independent computational review described here was conducted by agents.
+\section*{Acknowledgments}
+Experiments in this work were run and tracked with OpenResearch~\cite{openresearch}.
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
