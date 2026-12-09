@@ -45,3 +45,5 @@ if __name__ == "__main__":
     run()
     from experiments.obstruction import run
     run()
+    from experiments.blocks import run
+    run()
