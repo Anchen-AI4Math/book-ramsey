@@ -98,6 +98,7 @@ def compatible(h,mask,k,other,columns):
 
 
 def search(domains,columns,deadline,stats):
+    vertices=range(len(domains))
     if monotonic()>=deadline:
         raise TimeoutError
     stats['nodes']+=1
@@ -105,20 +106,20 @@ def search(domains,columns,deadline,stats):
     # two-vertex conditions against that row before branching again.
     checked=set()
     while True:
-        h=next((i for i in HIGH if len(domains[i])==1 and i not in checked),None)
+        h=next((i for i in vertices if len(domains[i])==1 and i not in checked),None)
         if h is None:
             break
         checked.add(h)
         row=domains[h][0]
-        for i in HIGH:
+        for i in vertices:
             if i==h:
                 continue
             domains[i]=[m for m in domains[i] if compatible(h,row,i,m,columns)]
             if not domains[i]:
                 return None
-    if len(checked)==18:
+    if len(checked)==len(domains):
         return [ds[0] for ds in domains]
-    h=min((i for i in HIGH if len(domains[i])>1),key=lambda i:len(domains[i]))
+    h=min((i for i in vertices if len(domains[i])>1),key=lambda i:len(domains[i]))
     for row in domains[h]:
         child=domains.copy()
         child[h]=[row]
