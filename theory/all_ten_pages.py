@@ -18,10 +18,12 @@ from theory.unique_ten_sat import SPEC, root_instance, verify_model
 
 
 # These disjoint intervals include the distinguished root itself.
-RANGES = ((21,25),(1,4),(16,20),(5,9),(10,15))
-SECONDS = 50
-CONFLICTS = 300_000
-PROOF_BYTES = 64 << 20
+RANGES = ((10,12),(13,15))
+PARENT = "dee75dc1-d830-4436-bdb9-229fa8ea4423"
+PARENT_MANIFEST = "79d04747c3c3842afcf3fa96f896e8403841e3b70b1bcd7ba32baed4a541070c"
+SECONDS = 150
+CONFLICTS = 650_000
+PROOF_BYTES = 144 << 20
 
 
 def at_least_two(f, literals, guard):
@@ -141,12 +143,30 @@ def controls():
     return dict(counts)
 
 
-def coverage(path):
-    report = json.loads((path/"manifest.json").read_bytes())
-    assert report["ranges"]==[list(r) for r in RANGES]
-    assert sorted(k for a,b in RANGES for k in range(a,b+1))==list(range(1,26))
+def inherited(path):
+    manifest = path/"manifest.json"
+    assert digest(manifest)==PARENT_MANIFEST
+    old = json.loads(manifest.read_bytes())
+    assert old["profile"]=="2P1+C8" and old["degree_range"]==[7,10]
+    assert old["degree_ten_pages"]==[0,0]+[2]*8
+    leaves = []
+    for row in old["cases"]:
+        if row["status"]!="UNSAT":
+            continue
+        a,b = row["range"]
+        source = path/f"count-{a:02d}-{b:02d}"
+        assert row["lrat"]["lrat_additions"]>0
+        assert row["cnf_sha256"]==digest(source/"formula.cnf")
+        assert row["proof_sha256"]==digest(source/"proof.lrat")
+        leaves.append(dict(run=PARENT,**{k:row[k] for k in ("range","cnf_sha256","proof_sha256","lrat")}))
+    counts = [k for leaf in leaves for k in range(leaf["range"][0],leaf["range"][1]+1)]
+    assert sorted(counts+[k for a,b in RANGES for k in range(a,b+1)])==list(range(1,26))
+    return leaves
+
+
+def replay_cases(path, rows):
     with TemporaryDirectory() as temp:
-        for row in report["cases"]:
+        for row in rows:
             a,b = row["range"]
             folder = path/f"count-{a:02d}-{b:02d}"
             f,_ = build((a,b))
@@ -159,13 +179,38 @@ def coverage(path):
                 assert replay(rebuilt,folder/"proof.lrat",binary=True)==row["lrat"]
 
 
+def coverage(path):
+    report = json.loads((path/"manifest.json").read_bytes())
+    assert report["ranges"]==[list(r) for r in RANGES]
+    prior = path.parent/PARENT
+    leaves = inherited(prior)
+    assert leaves==report["inherited"]
+    replay_cases(prior,[dict(status="UNSAT",**leaf) for leaf in leaves])
+    replay_cases(path,report["cases"])
+    saved = json.loads((path/"combined-coverage.json").read_bytes())
+    assert saved==combined(report,path.name)
+
+
+def combined(report,run):
+    leaves = list(report["inherited"])
+    for row in report["cases"]:
+        if row["status"]=="UNSAT":
+            leaves.append(dict(run=run,**{k:row[k] for k in ("range","cnf_sha256","proof_sha256","lrat")}))
+    counts = sorted(k for leaf in leaves for k in range(leaf["range"][0],leaf["range"][1]+1))
+    assert len(counts)==len(set(counts)) and set(counts)<=set(range(1,26))
+    return dict(profile=report["profile"],leaves=leaves,excluded_counts=counts,
+                open_counts=sorted(set(range(1,26))-set(counts)),
+                root_catalogue_audit="51fe3b84-7eea-4703-98f9-5ae91ee5df15",
+                lrat_additions=sum(leaf["lrat"]["lrat_additions"] for leaf in leaves))
+
+
 def main():
     caps = restrict(540,260)
     out = (Path.home()/".local/share/openresearch/files/book-ramsey/theory-certificates"
            /"all-ten-pages"/os.environ["ORX_RUN_ID"])
     out.mkdir(parents=True)
     if shutil.disk_usage(out).free < 800 << 20:
-        raise RuntimeError("Insufficient disk space for the five proof streams")
+        raise RuntimeError("Insufficient disk space for the two proof streams")
     print('::orx:: {"phase":"verify","step":0,"of":1}',flush=True)
     print("baseline 1024",baseline(),"local",caps,flush=True)
     # Compare the unchanged parent subformula with the independently audited archive.
@@ -182,7 +227,8 @@ def main():
                   seed=SEED,seconds=SECONDS,conflicts=CONFLICTS,proof_bytes_limit=PROOF_BYTES,
                   solver_version=subprocess.check_output([str(solver),"--version"],text=True).strip(),
                   solver_sha256=digest(solver),controls=controls(),proof_control=proof_control(solver),cases=[])
-    assert sorted(k for a,b in RANGES for k in range(a,b+1))==list(range(1,26))
+    report["inherited"] = inherited(out.parent/PARENT)
+    report["parent_manifest_sha256"] = PARENT_MANIFEST
     print("controls",report["controls"],"solver",report["solver_version"],flush=True)
     manifest = out/"manifest.json"
     def save():
@@ -191,6 +237,7 @@ def main():
         report["excluded_counts"] = sorted(k for r in report["cases"] if r["status"]=="UNSAT"
                                            for k in range(r["range"][0],r["range"][1]+1))
         manifest.write_text(json.dumps(report,indent=2),encoding="utf-8")
+        (out/"combined-coverage.json").write_text(json.dumps(combined(report,out.name),indent=2),encoding="utf-8")
     save()
     print('::orx:: {"phase":"verify","step":1,"of":1}',flush=True)
     for step,(a,b) in enumerate(RANGES,1):
