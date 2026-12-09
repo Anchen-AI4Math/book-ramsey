@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <numeric>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,10 @@ struct Search {
     long long nodes=0, leaves=0;
     bool found=false, limited=false, catalogue_control=false;
     Counts witness{};
+    bool reciprocal=false;
+    long long checked_partitions=0, completion_nodes=0;
+    array<int,4> witness_groups{};
+    array<int,16> witness_rows{};
     chrono::steady_clock::time_point stop;
 
     // Test a potential red-neighbor row for x using only E and its edges.
@@ -92,6 +97,87 @@ struct Search {
         return false;
     }
 
+    struct Row { int bits,degree; };
+    using Domains=array<vector<Row>,16>;
+
+    Domains row_domains(const vector<int>& masks,const array<int,32>& grades) const {
+        Domains base;
+        Five columns{};
+        for(int v=0;v<16;++v) for(int e=0;e<5;++e)
+            if(masks[v]>>e&1) columns[e]|=1<<v;
+        for(int v=0;v<16;++v) {
+            int eligible=0;
+            for(int w=0;w<16;++w)
+                if(v!=w && pop(masks[w]&masks[v])<=2) eligible|=1<<w;
+            for(int row=eligible;;row=(row-1)&eligible) {
+                int d=1+pop(masks[v])+pop(row);
+                if(d>=8 && d<=10 && (grades[masks[v]]>>(d-8)&1)) {
+                    bool feasible=true;
+                    for(int e=0;e<5;++e) {
+                        int common=pop(adj[e]&masks[v])+pop(row&columns[e]);
+                        if(common>((masks[v]>>e&1)?2:d+degree[e]-14)) feasible=false;
+                    }
+                    if(feasible) base[v].push_back({row,d});
+                }
+                if(row==0) break;
+            }
+        }
+        return base;
+    }
+
+    bool complete(const vector<int>& masks,const array<int,4>& groups,const Domains& base) {
+        ++checked_partitions;
+        Domains first;
+        array<int,16> owner{},chosen{};
+        for(int v=0;v<16;++v) {
+            for(int j=0;j<4;++j) if(groups[j]>>v&1) owner[v]=j;
+            for(Row r:base[v]) {
+                bool ok=true;
+                for(int j=0;j<4;++j)
+                    if(pop(r.bits&groups[j])>(owner[v]==j?2:r.degree-8)) ok=false;
+                if(ok) first[v].push_back(r);
+            }
+            if(first[v].empty()) return false;
+        }
+        auto branch=[&](auto&& self,const Domains& domains,int live,array<int,3> quota)->bool {
+            ++completion_nodes;
+            if((completion_nodes&127)==0 && chrono::steady_clock::now()>=stop) {
+                limited=true;return false;
+            }
+            if(!live) {
+                witness_groups=groups; witness_rows=chosen;
+                return true;
+            }
+            int v=-1;
+            for(int i=0;i<16;++i) if((live>>i&1) &&
+                (v<0 || domains[i].size()<domains[v].size())) v=i;
+            int remaining=live^(1<<v);
+            for(Row r:domains[v]) {
+                int grade=r.degree-8;
+                if(!quota[grade]) continue;
+                --quota[grade];
+                Domains next;
+                bool ok=true;
+                for(int w=0;w<16 && ok;++w) if(remaining>>w&1) {
+                    int edge=r.bits>>w&1;
+                    int fixed=pop(masks[v]&masks[w])+(owner[v]==owner[w]);
+                    for(Row s:domains[w]) {
+                        if(!quota[s.degree-8] || (s.bits>>v&1)!=edge) continue;
+                        int common=fixed+pop(r.bits&s.bits);
+                        if(common<=(edge?2:r.degree+s.degree-14)) next[w].push_back(s);
+                    }
+                    ok=!next[w].empty();
+                }
+                chosen[v]=r.bits;
+                if(ok && self(self,next,remaining,quota)) return true;
+                ++quota[grade];
+                if(limited) return false;
+            }
+            return false;
+        };
+        return branch(branch,first,65535,private_count);
+    }
+
     bool private_rows(const Counts& counts) {
         bool assigned[17][17]{};
         array<int,32> grades{};
@@ -113,9 +199,22 @@ struct Search {
         }
         if(!assigned[private_count[0]][private_count[1]]) return false;
         vector<signed char> memo(65536,-1);
+        array<int,4> groups{};
+        Domains base;
+        bool prepared=false;
+        set<array<int,4>> seen;
         int inspected=0;
         auto partition=[&](auto&& self,unsigned left)->bool {
-            if(!left) return true;
+            if(!left) {
+                if(!reciprocal) return true;
+                array<int,4> key{};
+                for(int j=0;j<4;++j) for(int v=0;v<16;++v)
+                    if(groups[j]>>v&1) key[j]=32*key[j]+masks[v];
+                sort(key.begin(),key.end());
+                if(!seen.insert(key).second) return false;
+                if(!prepared) {base=this->row_domains(masks,grades); prepared=true;}
+                return this->complete(masks,groups,base);
+            }
             int a=__builtin_ctz(left);
             for(int b=a+1;b<16;++b) if(left>>b&1)
                 for(int c=b+1;c<16;++c) if(left>>c&1)
@@ -123,6 +222,7 @@ struct Search {
                         if((++inspected&127)==0 && chrono::steady_clock::now()>=stop) { limited=true;return false; }
                         int bits=(1<<a)|(1<<b)|(1<<c)|(1<<d);
                         if(memo[bits]<0) memo[bits]=this->group({a,b,c,d},masks,grades);
+                        groups[(16-pop(left))/4]=bits;
                         if(memo[bits] && self(self,left^bits)) return true;
                         if(limited) return false;
                     }
@@ -224,14 +324,36 @@ int main(int argc,char** argv) {
         if(!row_test.row_exists(neighbors,31,8)) return 4;
         neighbors[31]=16; neighbors[0]=0;
         if(row_test.row_exists(neighbors,31,8)) return 5;
+        Search pair_test;
+        pair_test.stop=chrono::steady_clock::now()+chrono::seconds(5);
+        pair_test.private_count={0,16,0};
+        array<int,4> groups={15,240,3840,61440};
+        vector<int> masks(16,0);
+        Search::Domains rows;
+        for(int v=0;v<16;++v) rows[v].push_back({1<<(v^4),9});
+        if(!pair_test.complete(masks,groups,rows)) return 6;
+        rows[0][0].bits=0;
+        if(pair_test.complete(masks,groups,rows)) return 7;
+        rows[0][0].bits=1<<4;
+        fill(masks.begin(),masks.end(),31);
+        if(pair_test.complete(masks,groups,rows)) return 8;
         cout<<s.leaves<<'\n'; return 0;
     }
-    if(argc!=11) return 2;
+    if(argc!=11 && argc!=12) return 2;
     Search s;
+    s.reciprocal=(argc==12 && string(argv[11])=="--reciprocal");
     for(int i=0;i<5;++i) s.degree[i]=stoi(argv[2+i]);
     for(int i=0;i<3;++i) s.private_count[i]=stoi(argv[7+i]);
     s.run(stoi(argv[1]),stod(argv[10]));
     cout<<(s.found?"row_open":s.limited?"time_limit":"excluded")<<' '<<s.nodes<<' '<<s.leaves;
     if(s.found) for(int n:s.witness) cout<<' '<<n;
     cout<<'\n';
+    if(s.reciprocal) {
+        cout<<s.checked_partitions<<' '<<s.completion_nodes<<'\n';
+        if(s.found) {
+            for(int g:s.witness_groups) cout<<g<<' ';
+            for(int r:s.witness_rows) cout<<r<<' ';
+            cout<<'\n';
+        }
+    }
 }
