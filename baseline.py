@@ -38,7 +38,7 @@ if __name__ == "__main__":
     import os
     if "ORX_RUN_ID" in os.environ:
         from exact.local_driver import restrict
-        from exact.cycle_outer import run
+        from exact.triangle_six import run
         print("Local resource limits", json.dumps(restrict(memory_mib=160, minimum_mib=80)), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}')
     result = baseline()
