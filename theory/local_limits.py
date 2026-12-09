@@ -19,7 +19,7 @@ class ExtendedLimits(ct.Structure):
                 ('peak_process', ct.c_size_t), ('peak_job', ct.c_size_t)]
 
 
-def limit_process():
+def limit_process(cpu_index=-1):
     import psutil
 
     gib = 1 << 30
@@ -28,7 +28,7 @@ def limit_process():
     mem = min(512 << 20, (free - 2*gib)//2)
     if mem < 160 << 20 or len(allowed) < 4:
         raise RuntimeError(f'Insufficient local headroom: {free=} {allowed=}')
-    psutil.Process().cpu_affinity([allowed[-1]])
+    psutil.Process().cpu_affinity([allowed[cpu_index]])
     api = ct.WinDLL('kernel32', use_last_error=True)
     api.CreateJobObjectW.restype = wt.HANDLE
     job = api.CreateJobObjectW(None, None)
@@ -38,7 +38,7 @@ def limit_process():
     if not (job and api.SetInformationJobObject(wt.HANDLE(job), 9, ct.byref(limits), ct.sizeof(limits))
             and api.AssignProcessToJobObject(wt.HANDLE(job), wt.HANDLE(-1))):
         raise ct.WinError(ct.get_last_error())
-    print(f'local resources: available={free}, hard process cap={mem}, CPU={allowed[-1]}', flush=True)
+    print(f'local resources: available={free}, hard process cap={mem}, CPU={allowed[cpu_index]}', flush=True)
 
     def guard():
         while True:
