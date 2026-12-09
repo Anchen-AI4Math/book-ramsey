@@ -82,7 +82,7 @@ def write_descriptors(decoder, destination, expected):
 
 
 def run():
-    caps = restrict(memory_mib=680, minimum_mib=540)
+    caps = restrict(memory_mib=680, minimum_mib=416)
     print("local caps", json.dumps(caps), flush=True)
     elan = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
     lean = elan / "toolchains" / f"leanprover--lean4---v{VERSION}" / "bin" / (
