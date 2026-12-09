@@ -1,8 +1,4 @@
-module
-
-public import BookRamseyPageCertificate
-
-public section
+import BookRamseyPageCertificate
 
 open Std.Sat
 open Std.Tactic.BVDecide
@@ -10,9 +6,9 @@ open LeapsInBounds.BookRamsey.Certificate
 
 namespace LeapsInBounds.BookRamsey.CertificateChecks
 
-@[expose] def opposite : CNF Nat := (CNF.empty.add [(0, true)]).add [(0, false)]
-@[expose] def compatible : CNF Nat := (CNF.empty.add [(0, true)]).add [(1, false)]
-@[expose] def square : CNF Nat :=
+def opposite : CNF Nat := (CNF.empty.add [(0, true)]).add [(0, false)]
+def compatible : CNF Nat := (CNF.empty.add [(0, true)]).add [(1, false)]
+def square : CNF Nat :=
   (((CNF.empty.add [(0, true), (1, true)]).add [(0, true), (1, false)]).add
     [(0, false), (1, true)]).add [(0, false), (1, false)]
 

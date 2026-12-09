@@ -1,9 +1,5 @@
-module
-
-public import BookRamseyCertificate
-public import RamseyCNFBridge
-
-public section
+import BookRamseyCertificate
+import RamseyCNFBridge
 
 open Std.Sat
 open Std.Tactic.BVDecide
