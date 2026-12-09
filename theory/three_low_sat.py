@@ -443,8 +443,11 @@ def main():
                           solver, conflict_limit, proof_limit, seconds, subcase=subcase, split=split)
         records.append(record)
         counts[record["status"]] += 1
-        print(json.dumps({k: record[k] for k in ("case", "subcase", "status", "elapsed_seconds", "stop_reason", "proof_bytes")}),
-              flush=True)
+        summary = {key: record[key] for key in
+                   ("case", "subcase", "status", "elapsed_seconds", "stop_reason", "proof_bytes")}
+        if record["status"] == "UNSAT":
+            summary["lrat_replay"] = record["lrat"]
+        print(json.dumps(summary), flush=True)
         progress(len(records), total, certified_unsat=counts["UNSAT"],
                  found_witness=counts["SAT"])
         if record["status"] == "SAT":
