@@ -167,6 +167,6 @@ if __name__ == "__main__":
     arguments = parser.parse_args()
     if arguments.audit is None:
         from verification.lean_platform_page_counters import run as independent_audit
-        independent_audit()
+        independent_audit(root=True)
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))
