@@ -49,7 +49,7 @@ def imports(platform):
 
 
 def run():
-    caps = restrict(memory_mib=1300, minimum_mib=1050)
+    caps = restrict(memory_mib=2000, minimum_mib=1900)
     print("local caps", json.dumps(caps), flush=True)
     out = RAMSEY_FILES / "platform-page-counters" / os.environ["ORX_RUN_ID"]
     out.mkdir(parents=True, exist_ok=False)
