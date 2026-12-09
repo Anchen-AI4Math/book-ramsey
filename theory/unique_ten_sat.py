@@ -167,7 +167,7 @@ if __name__ == "__main__":
     parser.add_argument("--audit", type=Path)
     arguments = parser.parse_args()
     if arguments.audit is None:
-        from verification.order25_package import run as package
-        package()
+        from verification.order25_archive_run import run
+        run()
     else:
         print(json.dumps({"lrat_additions": audit(arguments.audit)}))
