@@ -1,5 +1,7 @@
 # V1 author-review handoff
 
+This is the historical handoff for commit bb4c68b. The subsequent AI Track version includes the confirmed author, affiliation and contribution statement and links the GitHub repository and proof data.
+
 **Version** v1-review.1. **Target** anchen-ai4math/book-ramsey. **Base** 09358fc74ac406fa5170679dc9298ba1522bcd1b. **Review branch** publication/v1-independent-audit. The local branch tip and the delivered Git bundle identify the exact revision. The earlier root-level status and theorem-dependency files describe the base checkpoint through the order-26 proof. Use the V1 audit and sources for the order-25 result.
 
 ## Contents and citation

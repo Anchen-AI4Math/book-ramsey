@@ -8,7 +8,7 @@
 \newtheorem{corollary}[theorem]{Corollary}
 \title{The exact book Ramsey number $R(B_3,B_{10})=25$}
 \author{Yuxuan Xu\\ \small School of Computer Science, Wuhan University, Wuhan, China}
-\date{V1 author-review draft, 9 December 2026}
+\date{Version 1, 9 December 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -56,7 +56,7 @@ The two summands count pairs with equal and with distinct indices. Likewise $K_a
 The files \texttt{certificates/order26.json} and \texttt{verification/check\_dual.py} specify the weights and their checker. The checker evaluates a positive integer combination of 104 such inequalities on all $2^{15}$ labelled six-vertex graphs. Within each isomorphism class, every labelling has equal probability in uniform ordered sampling. The smallest sum over the distinct labellings of any of the 156 classes is $1\,039\,925\,848$. Since at least one class has positive probability, the expectation is strictly positive, a contradiction. This establishes the order-26 bound independently of the entire order-25 decomposition. It also explains why a search restricted to two cyclic blocks on 26 vertices is unnecessary here.
 
 \section{Reproduction and limitations}
-The V1 review distribution for \texttt{anchen-ai4math/book-ramsey} contains the proof inputs, checker sources and computation ledger. The file \texttt{order25-evidence.zip} has SHA-256
+The checker sources and computation ledger are available at\begin{center}\url{https://github.com/Anchen-AI4Math/book-ramsey}\end{center}The V1 proof archive is attached to the \href{https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data}{versioned data supplement}. The file \texttt{order25-evidence.zip} has SHA-256
 \begin{center}\small\ttfamily
 7f6294c9e2c3ef6b21c82b8e2aaac8c21569958962fb7ba6eb417e7abf957ca5
 \end{center}
@@ -71,8 +71,8 @@ A complete formalization in Lean is currently under development and is not claim
 
 The path-and-cycle reduction applies whenever each red spine has at most two pages. Larger red books permit higher-degree root neighbourhoods, for which the same component description is insufficient. Even for a fixed red book, changing the blue capacity changes the degree inequalities and the feasible attachments. The finite exclusions here are specific to the stated parameters.
 
-\section*{AI assistance and author review}
-AI agents participated in the choice of reductions, derivation of inequalities, search implementation, verification and drafting. Codex agents prepared this manuscript, reviewed code and certificates, and performed independent recomputations. The author name and affiliation are provisional pending personal confirmation. This review copy awaits the named author's assessment of the proof, attribution, manuscript and release materials.
+\section*{AI assistance}
+Yuxuan Xu and AI agents jointly selected the research question. AI agents performed the literature investigation, developed and implemented the search and certificate checks, analysed the results, and drafted the manuscript. Codex agents reconstructed the proof dependencies, reviewed the implementations and regenerated selected finite cases. The independent computational review described here was conducted by agents.
 \section*{Acknowledgments}
 Experiments in this work were run and tracked with OpenResearch~\cite{openresearch}.
 \bibliographystyle{plain}

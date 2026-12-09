@@ -6,7 +6,7 @@ The order-25 verification uses `order25-evidence.zip` (254,362,468 bytes), gener
 7f6294c9e2c3ef6b21c82b8e2aaac8c21569958962fb7ba6eb417e7abf957ca5
 ```
 
-The project copy is indexed by `order25-reproduction/17256800-644d-47f6-a634-a761c9b3ffe5` in the artifacts directory. The archive contains 684 indexed files, including the certificates and the checker sources, plus `inventory.json`. It expands to approximately 446 MB. The small supplement in this V1 directory binds the nineteen 111-edge SAT leaves to reconstructed formulas.
+Download the [proof archive](https://github.com/Anchen-AI4Math/book-ramsey/releases/download/v1-proof-data/order25-evidence.zip) and check its digest before extraction. The project copy is indexed by `order25-reproduction/17256800-644d-47f6-a634-a761c9b3ffe5` in the artifacts directory. The archive contains 684 indexed files, including the certificates and the checker sources, plus `inventory.json`. It expands to approximately 446 MB. The small supplement in this V1 directory binds the nineteen 111-edge SAT leaves to reconstructed formulas.
 
 ## Verify the order-25 evidence
 

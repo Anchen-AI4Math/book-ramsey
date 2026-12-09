@@ -2,7 +2,7 @@
   "title": "The exact book Ramsey number R(B₃,B₁₀) = 25",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "v1-review.1",
+  "version": "v1",
   "language": "eng",
   "creators": [
     {
@@ -18,5 +18,5 @@
     "graph enumeration",
     "LRAT"
   ],
-  "notes": "Internal pre-deposit metadata. Provisional creator and affiliation. Author confirmation, licence selection and release authorization pending."
+  "notes": "Unsubmitted Zenodo metadata. The author confirmed the creator and affiliation. A Zenodo deposit and licence choice require separate approval."
 }
