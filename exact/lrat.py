@@ -42,7 +42,17 @@ def replay(cnf, proof):
         for line in stream:
             if not line.strip() or line.startswith("c"):
                 continue
-            row = list(map(int, line.split()))
+            fields = line.split()
+            if len(fields) >= 3 and fields[1] == "d":
+                if int(fields[0]) != len(clauses) - 1 or fields[-1] != "0":
+                    raise ValueError("Malformed LRAT deletion")
+                for item in fields[2:-1]:
+                    index = int(item)
+                    if not 0 < index < len(clauses) or clauses[index] is None:
+                        raise ValueError(f"Invalid deleted clause {index}")
+                    clauses[index] = None
+                continue
+            row = list(map(int, fields))
             clause_id = row[0]
             split = row.index(0, 1)
             if clause_id != len(clauses) or row[-1] != 0 or len(row) < split + 3:
@@ -55,7 +65,7 @@ def replay(cnf, proof):
             if any(-lit in assigned for lit in assigned):
                 raise ValueError(f"Tautological proof step {clause_id}")
             for pos, hint in enumerate(hints):
-                if not 0 < hint < clause_id:
+                if not 0 < hint < clause_id or clauses[hint] is None:
                     raise ValueError(f"Invalid antecedent {hint} at {clause_id}")
                 source = clauses[hint]
                 if any(lit in assigned for lit in source):

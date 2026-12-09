@@ -37,8 +37,9 @@ def baseline():
 if __name__ == "__main__":
     import os
     if "ORX_RUN_ID" in os.environ:
-        from exact.local_driver import restrict, run
-        print("Local resource limits", json.dumps(restrict()), flush=True)
+        from exact.local_driver import restrict
+        from exact.cadical import run
+        print("Local resource limits", json.dumps(restrict(memory_mib=512, minimum_mib=192)), flush=True)
     print('::orx:: {"phase":"verify","step":0,"of":1}')
     result = baseline()
     print("1024 five-vertex colorings checked; K11,11 B3/B10:", json.dumps(result))

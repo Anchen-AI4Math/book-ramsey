@@ -28,3 +28,21 @@ The first 25 DIMACS variables are the underlying A, B, C bits in that order, low
 For each representative spine and each color, auxiliary variable q(i,j) means the first i third vertices contribute at least j pages. The forward clauses propagate a previously obtained count or increment it when both sides at vertex i have the required color. Thresholds are 3 for red and 10 for blue. A final clause forbids reaching the relevant threshold when the spine has that color. If an assignment has no violated spine, setting the counters to their exact values satisfies every clause. Conversely, induction on i forces the threshold variable true for each actual violation.
 
 The deterministic solver writes an LRAT proof for an unsatisfiable instance. It excludes invalid choices of C and one internal mask whenever the internal spines already force a contradiction. It excludes incompatible remaining full assignments using a cross spine. Finally it resolves the mask domains and derives the empty clause. The standalone checker reads only DIMACS and the positive-hint LRAT proof. Each intermediate hint must be unit under the negated learned clause and earlier propagations, and the final hint must be falsified. Standard LRAT checkers can replay the same files.
+
+## General 25-vertex instance
+
+Generate a DIMACS file or run an installed single-threaded CaDiCaL with ASCII LRAT logging. The local runner retains the formula, solver trace, log, result manifest and any satisfying edge list. An interrupted or conflict-limited trace gives no exclusion.
+
+```sh
+python -m exact.general --n 25 --red 3 --blue 10 --out general25.cnf
+python -m exact.cadical --self-test
+python -m exact.cadical --out result25 --seconds 150 --conflicts 30000 --seed 20261209
+```
+
+The first 300 variables encode all unordered edges in lexicographic endpoint order. Each triple has one indicator equivalent to its three edges being red and one for blue. For every edge, a forward sequential counter limits its incident red triangle indicators to 2 and its blue indicators to 9. This correctly counts pages in the color of the spine, since the indicator includes the spine's own color. A permitted coloring extends by using the actual triangle truth values and prefix counts.
+
+For each transposition u<v, compare their two adjacency rows, omitting columns u and v and reading the others in ascending order. Require the u row to be lexicographically at least the v row. Take a labelling that maximizes the upper triangular adjacency bits read row by row. For the first third vertex w at which the two rows differ, the first differing entry after swapping u and v is the edge uw. The chosen labelling must set uw red. Thus every isomorphism class has a labelling satisfying all comparisons simultaneously. The option `--no-lex` retains all labellings.
+
+The 25-point instance also uses the 12 red-degree bound. Suppose a root has 13 red neighbours and select 13 of them to form H. Each vertex of H has degree at most 2 by the root spine. Write e for the number of edges, i for isolated vertices and t for triangles of H. Within these 13 vertices and the root, a red edge has total remaining red capacity summed over all such edges equal to e−3t. A nonedge uv has remaining blue capacity d(u)+d(v)−|N(u)∩N(v)|−2. Summing over nonedges gives 18e−117−3i+3t, using Σd²=6e−26+2i and Σ over nonedges of |N(u)∩N(v)|=2e−13+i−3t. The red capacity counted twice plus blue capacity is at most 20e−117.
+
+For an outside vertex let B be the set of its b blue neighbours in H and h the number of edges inside B. The red pages (weight 2) and blue pages (weight 1) it contributes have total weight 2e−2Σ_{u∈B}d(u)+h+b(b−1)/2 ≥ 2e−10. On at least 23 vertices one can choose 9 outside vertices distinct from the root. Their weight exceeds the capacity by at least 27−2e ≥ 1, since e ≤ 13. This proves the bound. The option `--no-degree-cut` generates the original book constraints without this lemma. The proof is due to the theory lane, commit 879b0d1.
