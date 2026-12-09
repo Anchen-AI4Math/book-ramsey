@@ -1,4 +1,8 @@
-import RamseyCNFBridge
+module
+
+public import RamseyCNFBridge
+
+@[expose] public section
 
 namespace RamseyCNF
 

@@ -1,4 +1,8 @@
-import RamseySharedCNF
+module
+
+public import RamseySharedCNF
+
+@[expose] public section
 
 namespace RamseyCNF
 

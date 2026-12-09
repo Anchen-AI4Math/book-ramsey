@@ -1,5 +1,9 @@
-import Std.Sat.CNF.Basic
-import Init.Omega
+module
+
+public import Std.Sat.CNF.Basic
+public import Init.Omega
+
+@[expose] public section
 
 /-!
 # Local CNF semantics for book-Ramsey colourings

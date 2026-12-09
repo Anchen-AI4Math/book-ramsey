@@ -1,4 +1,8 @@
-import RamseyStructuralCNF
+module
+
+public import RamseyStructuralCNF
+
+@[expose] public section
 
 namespace RamseyCNF
 

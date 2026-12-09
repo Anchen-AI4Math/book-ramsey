@@ -1,5 +1,9 @@
-import RamseyLexIntervalCNF
-import Std.Sat.CNF.Relabel
+module
+
+public import RamseyLexIntervalCNF
+public import Std.Sat.CNF.Relabel
+
+@[expose] public section
 
 namespace RamseyCNF
 
