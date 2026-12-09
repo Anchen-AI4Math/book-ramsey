@@ -123,17 +123,26 @@ def digest(p):
 
 
 def run_case(where,solver,rows,cols,gaps,cap,split=None):
-    where.mkdir()
     f,edges=instance(rows,cols,gaps,split)
+    def decode(assignment):
+        red=[(i,j) for i,j in combinations(range(5),2) if rows[i]>>j&1]
+        red.extend((i,h+5) for h,c in enumerate(cols) for i in range(5) if c>>i&1)
+        red.extend((i+5,j+5) for k,(i,j) in enumerate(edges,1) if k in assignment)
+        return dict(n=25,red_edges=red)
+    return solve_formula(where,solver,f,decode,cap,dict(low=rows,columns=cols,
+                         low_residual=gaps,empty_class_edges=split))
+
+
+def solve_formula(where,solver,f,decode,cap,metadata):
+    where.mkdir()
     cnf=where/'formula.cnf'
     proof=where/'proof.lrat'
     model=where/'model.out'
     log=where/'solver.log'
     f.write(cnf)
-    result=dict(low=rows,columns=cols,low_residual=gaps,variables=f.variables,
+    result=dict(**metadata,variables=f.variables,
                 clauses=len(f.clauses),cnf_sha256=digest(cnf),seed=310,seconds_limit=cap)
     del f
-    result['empty_class_edges']=split
     args=[str(solver),'--plain','--lrat','--no-binary','--no-colors','--seed=310',
           '-c','500000','-w',str(model),str(cnf),str(proof)]
     start=time.monotonic()
@@ -160,10 +169,7 @@ def run_case(where,solver,rows,cols,gaps,cap,split=None):
     elif child.returncode==10:
         assignment={int(w) for line in model.read_text().splitlines() if line.startswith('v ')
                     for w in line.split()[1:]}
-        red=[(i,j) for i,j in combinations(range(5),2) if rows[i]>>j&1]
-        red.extend((i,h+5) for h,c in enumerate(cols) for i in range(5) if c>>i&1)
-        red.extend((i+5,j+5) for k,(i,j) in enumerate(edges,1) if k in assignment)
-        graph=dict(n=25,red_edges=red)
+        graph=decode(assignment)
         if evaluate(graph)['violated_spines']:
             raise ValueError('decoded coloring failed verification')
         (where/'witness.json').write_text(json.dumps(graph))
