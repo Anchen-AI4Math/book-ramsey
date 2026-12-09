@@ -1,4 +1,4 @@
-"""Proof-producing SAT for the 25-vertex degree histogram (0, 0, 20, 5)."""
+"""Proof-producing SAT for the 25-vertex degree histogram (0, 0, 18, 7)."""
 
 from collections import Counter
 from itertools import combinations
@@ -20,7 +20,7 @@ from verifier import evaluate
 
 
 SPEC = Path(__file__).with_name("unique-ten-profiles.json")
-HISTOGRAM = [0, 0, 20, 5]
+HISTOGRAM = [0, 0, 18, 7]
 PROFILE_INDEX = 2
 SECONDS = 60
 PROOF_LIMIT = 64 << 20
@@ -187,7 +187,7 @@ def run():
         raise ValueError("The degree-ten neighborhood catalogue must contain eight unique profiles")
     conflicts = min(CONFLICTS, 500 * limits["memory_limit_mib"])
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
-           / "five-degree-ten-sat" / os.environ["ORX_RUN_ID"])
+           / "seven-degree-ten-sat" / os.environ["ORX_RUN_ID"])
     out.mkdir(parents=True)
     if shutil.disk_usage(out).free < 512 << 20:
         raise RuntimeError("Insufficient disk space for the eight local proofs")
