@@ -122,7 +122,7 @@ struct Search {
                     for(int d=c+1;d<16;++d) if(left>>d&1) {
                         if((++inspected&127)==0 && chrono::steady_clock::now()>=stop) { limited=true;return false; }
                         int bits=(1<<a)|(1<<b)|(1<<c)|(1<<d);
-                        if(memo[bits]<0) memo[bits]=group({a,b,c,d},masks,grades);
+                        if(memo[bits]<0) memo[bits]=this->group({a,b,c,d},masks,grades);
                         if(memo[bits] && self(self,left^bits)) return true;
                         if(limited) return false;
                     }
@@ -162,7 +162,7 @@ struct Search {
         auto allocate=[&](auto&& self,int i,int left)->void {
             if(found || limited) return;
             if(i==static_cast<int>(active.size())) {
-                if(!left) extend(depth+1,next);
+                if(!left) this->extend(depth+1,next);
                 return;
             }
             int m=active[i],high=min(left,counts[m]);
