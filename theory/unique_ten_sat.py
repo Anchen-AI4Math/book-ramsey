@@ -64,11 +64,7 @@ def root_instance(profile):
     for edge, value in fixed.items():
         formula.clause(ids[edge] if value else -ids[edge])
 
-    # All swaps among the fourteen blue neighbors preserve the fixed colors.
-    for u, v in combinations(range(11, 25), 2):
-        lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
-                         for w in range(1, 25) if w not in (u, v)])
-    root_group(formula,edges,profile)
+    # This ablation deliberately omits every lexicographic symmetry clause.
     return formula, edges
 
 
