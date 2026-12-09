@@ -16,6 +16,7 @@ from exact.general import at_most, complete_fixed_edges, edge_id, lex_ge
 from exact.local_driver import RESERVE, free_bytes, restrict
 from exact.lrat import replay
 from exact.page_cnf import Formula
+from theory.path_two_cycles import representatives
 from theory.three_low_designs import PAIRS, attachments, low_neighbors, row_domains
 from verifier import evaluate
 
@@ -196,17 +197,33 @@ def forbid_path_cliques(formula, edges, rows, columns):
             formula.clause(*literals)
 
 
-def case_instance(case, *, forbid_k4=False):
+def case_instance(case, *, forbid_k4=False, split=None):
     columns = case["exterior_masks"]
     rows = low_neighbors(tuple(map(tuple, case["low_red_edges"])))
     formula, edges = instance(rows, columns, [8] * 3 + [9] * 22, 2, 9,
-                              exact_red=case["exact_red"], exact_blue=case["exact_blue"], low_slack=True)
+                              exact_red=case["exact_red"], exact_blue=case["exact_blue"],
+                              low_slack=True, symmetry=split is None)
     if case["low_graph"] == "P3":
         path_constraints(formula, edges, columns)
     if forbid_k4:
         if case["low_graph"] != "P3":
             raise ValueError("The red K4 exclusion requires a low-degree path")
         forbid_path_cliques(formula, edges, rows, columns)
+    if split is not None:
+        ids = {edge: index for index, edge in enumerate(edges, 1)}
+        fixed = {(u, v): red for u, v, red in split["fixed_edges"]}
+        units = [ids[edge] if fixed[edge] else -ids[edge] for edge in edges if edge in fixed]
+        if len(units) != 51 or units != split["dimacs_units"]:
+            raise ValueError("The fixed colors and DIMACS units do not agree")
+        for unit in units:
+            formula.clause(unit)
+        t = split["t"]
+        z_group = [u for u, mask in enumerate(columns, 3) if mask in (0, 2)]
+        types = {u: (columns[u - 3], fixed[min(u, t), max(u, t)]) for u in z_group}
+        for u, v in combinations(z_group, 2):
+            if types[u] == types[v]:
+                lex_ge(formula, [(edge_id(ids, u, w), edge_id(ids, v, w))
+                                 for w in range(3, 25) if w not in (u, v)])
     return formula, edges
 
 
@@ -294,14 +311,21 @@ def decode_model(case, edges, model):
     return graph, result
 
 
-def run_case(case, folder, solver, conflict_limit, proof_limit):
+def case_folder(folder, index, subcase=None):
+    name = f"case-{index:02d}"
+    if subcase is not None:
+        name += f"-subcase-{subcase:02d}"
+    return folder / name
+
+
+def run_case(case, folder, solver, conflict_limit, proof_limit, seconds, *, subcase, split):
     folder.mkdir()
     forbid_k4 = case["low_graph"] == "P3"
-    formula, edges = case_instance(case, forbid_k4=forbid_k4)
+    formula, edges = case_instance(case, forbid_k4=forbid_k4, split=split)
     cnf, proof = folder / "formula.cnf", folder / "proof.lrat"
     model, log = folder / "model.out", folder / "solver.log"
     formula.write(cnf)
-    record = dict(case=case["index"], low_graph=case["low_graph"],
+    record = dict(case=case["index"], subcase=subcase, low_graph=case["low_graph"],
                   attachment_counts=case["attachment_counts"], edge_variables=len(edges), forbid_k4=forbid_k4,
                   variables=formula.variables, clauses=len(formula.clauses), cnf_sha256=digest(cnf))
     del formula
@@ -314,11 +338,11 @@ def run_case(case, folder, solver, conflict_limit, proof_limit):
         try:
             while child.poll() is None:
                 try:
-                    child.wait(timeout=0.2)
+                    child.wait(timeout=max(0, min(0.2, seconds - (monotonic() - start))))
                 except subprocess.TimeoutExpired:
                     if free_bytes() < RESERVE:
                         reason = "memory"
-                    elif monotonic() - start >= SECONDS:
+                    elif monotonic() - start >= seconds:
                         reason = "deadline"
                     elif proof.exists() and proof.stat().st_size >= proof_limit:
                         reason = "proof_size"
@@ -345,16 +369,19 @@ def run_case(case, folder, solver, conflict_limit, proof_limit):
 
 def audit(folder):
     """Regenerate case formulas byte for byte and replay every reported proof."""
-    results = {row["case"]: row for row in json.loads((folder / "manifest.json").read_text())["cases"]}
+    results = json.loads((folder / "manifest.json").read_text())["cases"]
+    cases = {case["index"]: case for case in read_cases()}
     additions = 0
-    for case in read_cases():
-        record = results.get(case["index"])
-        if not record or record["status"] != "UNSAT":
+    for record in results:
+        if record["status"] != "UNSAT":
             continue
-        source = folder / f'case-{case["index"]:02d}'
+        case = cases[record["case"]]
+        subcase = record.get("subcase")
+        split = representatives(case)[subcase - 1] if subcase is not None else None
+        source = case_folder(folder, case["index"], subcase)
         with TemporaryDirectory() as temp:
             check = Path(temp) / "formula.cnf"
-            formula, _ = case_instance(case, forbid_k4=record.get("forbid_k4", False))
+            formula, _ = case_instance(case, forbid_k4=record.get("forbid_k4", False), split=split)
             formula.write(check)
             if digest(check) != record["cnf_sha256"] or digest(source / "formula.cnf") != digest(check):
                 raise ValueError(f'Case {case["index"]} did not reproduce')
@@ -378,17 +405,20 @@ def main():
     conflict_limit = min(CONFLICTS, 500 * limits["memory_limit_mib"])
     proof_limit = min(PROOF_LIMIT, (limits["memory_limit_mib"] << 20) // 8)
     assigned = read_cases()
-    selected = [case for case in assigned if case["index"] == SCHEDULED_CASE]
-    if len(selected) != 1:
-        raise ValueError("Schedule exactly one attachment class")
+    case, = [row for row in assigned if row["index"] == SCHEDULED_CASE]
+    splits = representatives(case)
+    total = len(splits)
+    conflict_limit //= total
+    proof_limit //= total
+    seconds = SECONDS / total
     count = controls()
     solver = solver_path()
     version = subprocess.check_output([str(solver), "--version"], text=True, timeout=10).strip()
     proof_check = proof_control(solver)
-    options = dict(solver_version=version, solver_sha256=digest(solver), case_count=len(selected),
+    options = dict(solver_version=version, solver_sha256=digest(solver), case_count=1, subcase_count=total,
                    assigned_case_count=len(assigned), scheduled_cases=[SCHEDULED_CASE],
-                   seed=SEED, conflict_limit=conflict_limit, per_case_seconds=SECONDS,
-                   proof_limit_bytes=proof_limit,
+                   seed=SEED, per_subcase_conflicts=conflict_limit, per_subcase_seconds=seconds,
+                   per_subcase_proof_limit_bytes=proof_limit,
                    controls=count, proof_control=proof_check, cases_sha256=digest(SPEC))
     print(json.dumps(options), flush=True)
     out = (Path.home() / ".local/share/openresearch/files/book-ramsey/theory-certificates"
@@ -397,23 +427,26 @@ def main():
     if shutil.disk_usage(out).free < 256 << 20:
         raise RuntimeError("Insufficient space for the local proofs")
     shutil.copyfile(SPEC, out / "attachment-classes.json")
+    (out / "fixed-edges.json").write_text(json.dumps(splits, indent=1), encoding="utf-8")
     records = []
     counts = Counter()
-    progress(0, len(selected))
-    for case in selected:
+    progress(0, total)
+    for subcase, split in enumerate(splits, 1):
         if free_bytes() < RESERVE:
             break
-        record = run_case(case, out / f'case-{case["index"]:02d}', solver, conflict_limit, proof_limit)
+        record = run_case(case, case_folder(out, case["index"], subcase),
+                          solver, conflict_limit, proof_limit, seconds, subcase=subcase, split=split)
         records.append(record)
         counts[record["status"]] += 1
-        print(json.dumps({k: record[k] for k in ("case", "status", "elapsed_seconds", "stop_reason")}),
+        print(json.dumps({k: record[k] for k in ("case", "subcase", "status", "elapsed_seconds", "stop_reason")}),
               flush=True)
-        progress(len(records), len(selected), certified_unsat=counts["UNSAT"],
+        progress(len(records), total, certified_unsat=counts["UNSAT"],
                  found_witness=counts["SAT"])
         if record["status"] == "SAT":
             break
     output = dict(options, cases=records, counts=dict(counts),
-                  unresolved=len(selected) - counts["UNSAT"] - counts["SAT"])
+                  class_excluded=counts["UNSAT"] == total,
+                  unresolved=total - counts["UNSAT"] - counts["SAT"])
     (out / "manifest.json").write_text(json.dumps(output, indent=2), encoding="utf-8")
     print(json.dumps({"counts": counts, "unresolved": output["unresolved"],
                       "output": str(out)}), flush=True)

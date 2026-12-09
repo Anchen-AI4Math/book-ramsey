@@ -121,6 +121,11 @@ $(4,6,6,0,6,0,0,0)$ is assigned to a separate search. The completion
 driver for the other six classes is [three_low_sat.py](three_low_sat.py).
 Each managed run schedules a single attachment class and stores its
 index in the manifest alongside the certificate.
+The second path class uses the eight subcases in [the cycle reduction](path-two-cycles.md).
+Each subcase gets an equal share of the original time, conflict, and proof-size
+budgets, uses 51 fixed edge colors, and retains only the row comparisons
+between vertices in the same refined $Z$ group. All eight subcases must
+have a verified UNSAT proof to exclude this attachment class.
 From the checkout, run its controls with
 
     python -m theory.three_low_sat --controls
