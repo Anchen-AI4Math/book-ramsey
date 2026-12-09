@@ -7,7 +7,6 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-import uuid
 
 
 HERE = Path(__file__).resolve().parent
@@ -55,23 +54,35 @@ def run(stage):
     elif stage=="nine":
         with TemporaryDirectory() as tmp:
             target = Path(tmp)/"report"
-            invoke("nine","-m","exact.maximum_nine","--root",evidence,"--out",target)
-            assert read(target/"coverage.json")==read(evidence/"maximum-nine-audit"/NINE/"coverage.json")
+            invoke("nine","-c","import sys; from pathlib import Path; from exact.maximum_nine import audit;"
+                   "audit(Path(sys.argv[1]),Path(sys.argv[2]))",evidence,target)
+            original = evidence/"maximum-nine-audit"/NINE
+            reports = []
+            for directory in (original,target):
+                summary = read(directory/"coverage.json")
+                hashes = summary.pop("detail_sha256")
+                assert set(hashes)=={"109","110","111","112"}
+                assert all(hashed(directory/(n+".json"))==sha for n,sha in hashes.items())
+                reports.append(summary)
+            assert reports[0]==reports[1]
+            # The original byte hashes remain checked, but the comparison also works on LF hosts.
+            assert all(read(target/f"{n}.json")==read(original/f"{n}.json") for n in range(109,113))
     elif stage=="roots":
-        # This historical checker writes a report beneath DATA/flexible-root-audit.
-        # Use a new directory in the extracted working copy and compare that report to the archive.
-        environment["ORX_RUN_ID"] = "offline-"+uuid.uuid4().hex
-        invoke("roots","-c","import sys; from pathlib import Path; from verification import audit_flexible_ten as a;"
-               "a.DATA=Path(sys.argv[1]); a.audit()",certificates)
-        directory = certificates/"flexible-root-audit"
-        assert read(directory/environment["ORX_RUN_ID"]/"audit.json")==read(directory/ROOTS/"audit.json")
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp)/"report"
+            invoke("roots","-c","import sys; from pathlib import Path;"
+                   "from verification.audit_flexible_ten import verify_catalogue;"
+                   "verify_catalogue(Path(sys.argv[1]),Path(sys.argv[2]))",certificates,target)
+            assert read(target/"audit.json")==read(certificates/"flexible-root-audit"/ROOTS/"audit.json")
     elif stage=="ten":
         invoke("ten","-m","theory.all_ten_pages",certificates/"all-ten-pages"/TEN)
         merged = read(certificates/"all-ten-pages"/TEN/"combined-coverage.json")
         assert merged["open_counts"]==[] and merged["excluded_counts"]==list(range(1,26))
         with TemporaryDirectory() as tmp:
             output = Path(tmp)/"independent"
-            invoke("ten-independent","-m","verification.audit_last_ten_ranges",certificates,output)
+            invoke("ten-independent","-c","import sys; from pathlib import Path;"
+                   "from verification.audit_last_ten_ranges import audit;"
+                   "audit(Path(sys.argv[1]),Path(sys.argv[2]))",certificates,output)
             original = certificates/"final-ten-range-audit/c43077b2-d652-4ca2-bab6-50e84e1c6363/audit.json"
             assert read(output/"audit.json")==read(original)
         print("checked six LRAT refutations",merged["lrat_additions"],flush=True)
@@ -81,6 +92,10 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage",choices=(*STAGES,"all"))
     choice=parser.parse_args().stage
+    # A standalone invocation owns the limit for its entire descendant process tree.
+    sys.path.insert(0,str(HERE/"source"/"nine"))
+    from exact.local_driver import restrict
+    print("offline replay resources",restrict(600,300),flush=True)
     for item in STAGES if choice=="all" else (choice,):
         print("stage",item,flush=True)
         run(item)

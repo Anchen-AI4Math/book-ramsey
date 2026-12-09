@@ -14,7 +14,7 @@ from exact.local_driver import check_pressure, restrict
 
 CODE = {"degree":"09358fc74ac406fa5170679dc9298ba1522bcd1b",
         "nine":"93bf9382e3997ec57fc4bf614ddbebf234697200",
-        "roots":"0b2e5c1084f505fc3006fb3746e4e0ebd4014f71",
+        "roots":"a49dd5134ba9ff8b1f99c2f8f9cde7dc36bdb75a",
         "ten":"1bf598f074cf528fe2543c73a58e939eb0a5c2f6",
         "ten-independent":"5435234e6dbb903aa18d9f755cddffaae1a34640"}
 THEORY = Path("theory-certificates")
@@ -149,11 +149,13 @@ def build(repository, archive, out):
         for i,stage in enumerate(("hashes","witness","degree","nine","roots","ten"),1):
             check_pressure()
             with (out/f"replay-{stage}.log").open("w",encoding="utf-8") as log:
-                command = [sys.executable,"replay.py",stage]
+                # This worker and its descendants inherit the package job's OS limits.
+                command = [sys.executable,"-c","import sys; from replay import run; run(sys.argv[1])",stage]
                 result = subprocess.run(command,cwd=relocated,stdout=log,stderr=subprocess.STDOUT)
             if result.returncode:
-                tail=(out/f"replay-{stage}.log").read_text(encoding="utf-8",errors="replace").splitlines()[-12:]
-                raise RuntimeError(f"Relocated replay failed in {stage}: {tail}")
+                lines=(out/f"replay-{stage}.log").read_text(encoding="utf-8",errors="replace").splitlines()
+                causes=[s for s in lines if "Error:" in s and not s.startswith("subprocess.CalledProcessError:")]
+                raise RuntimeError(f"Relocated replay failed in {stage}: {causes or lines[-4:]}")
             completed.append(stage)
             (out/"replay-result.json").write_text(json.dumps(dict(stages=completed,
                 archive_sha256=checks[0].split()[0],file_count=len(inventory["files"])),indent=2),encoding="utf-8")
