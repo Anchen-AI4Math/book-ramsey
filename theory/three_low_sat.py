@@ -28,7 +28,7 @@ SECONDS = 25
 PROOF_LIMIT = 32 << 20
 PEER_CASE = (4, 6, 6, 0, 6, 0, 0, 0)
 SCHEDULED_CASE = 2
-SCHEDULED_SUBCASES = (1,)
+SCHEDULED_SUBCASES = (2, 3, 4, 5, 6, 7, 8)
 
 
 def bound(formula, literals, maximum, condition=None):
@@ -414,9 +414,7 @@ def main():
     total = len(selected)
     if total != len(SCHEDULED_SUBCASES) or not total:
         raise ValueError("Schedule distinct, valid subcase numbers")
-    conflict_limit //= total
-    proof_limit //= total
-    seconds = SECONDS / total
+    seconds = SECONDS
     count = controls()
     solver = solver_path()
     version = subprocess.check_output([str(solver), "--version"], text=True, timeout=10).strip()
