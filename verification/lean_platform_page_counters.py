@@ -109,9 +109,9 @@ def run(*, root=False):
         shutil.copyfile(f, out / f.name)
     probe_text = probe.read_text(encoding="utf-8")
     if root:
-        probe_text += ("\nnamespace RamseyCNF.PlatformRoot\n"
+        probe_text += ("\npublic section\nnamespace RamseyCNF.PlatformRoot\n"
                        f"theorem archive_root_units : rootUnits.map unitDimacs = {units} := by decide +kernel\n"
-                       "#print axioms archive_root_units\nend RamseyCNF.PlatformRoot\n")
+                       "#print axioms archive_root_units\nend RamseyCNF.PlatformRoot\nend\n")
     probe = out / probe.name
     probe.write_text(probe_text, encoding="utf-8")
     with TemporaryDirectory() as scratch:
@@ -125,8 +125,9 @@ def run(*, root=False):
             progress("kernel", step, total)
         imported = check(lean, ["--root", out, "-o", Path(scratch) / f"{probe.stem}.olean", probe],
                          env, out / "kernel-controls.log")
-        if any(f"'RamseyCNF.{namespace}.{name}'" not in imported["output"] for name in theorems):
-            raise ValueError("A platform graph theorem is missing")
+        missing = [name for name in theorems if f"'RamseyCNF.{namespace}.{name}'" not in imported["output"]]
+        if missing:
+            raise ValueError(f"Missing platform graph theorem exports: {', '.join(missing)}")
         for result in Path(scratch).glob("*.olean*"):
             shutil.copyfile(result, out / result.name)
     report = {"resources": caps, "lean": version, "platform_sources": PLATFORM_SOURCES,

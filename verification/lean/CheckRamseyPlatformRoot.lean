@@ -1,6 +1,6 @@
 module
 
-import RamseyPlatformRoot
+public import RamseyPlatformRoot
 
 open RamseyCNF.PlatformRoot
 
