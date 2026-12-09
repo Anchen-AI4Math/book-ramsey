@@ -21,6 +21,9 @@ THEOREMS = {
     "compatible_rejected", "empty_trace_rejected", "count_twelve", "count_thirteen",
 }
 AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+SOURCE_RANGES = (RAMSEY_FILES / "lean-earlier-ten-ranges" /
+                 "02885db9-4524-485f-88e0-75ee04aee909" / "combined-lean-coverage.json")
+SOURCE_RANGES_SHA = "9b03bb445987f672092bbd26ce672d65a8da0c30f6d0086b7f5a5b89dc13e18e"
 
 
 def read_axioms(output):
@@ -84,7 +87,16 @@ def run():
         print("Kernel replayed", name, flush=True)
         print("::orx:: " + json.dumps({"phase": "kernel", "step": i, "of": len(MODULES),
                                       "m": {"replayed_modules": i}}), flush=True)
-    receipt["intervals"] = [[1, 4], [5, 9], [10, 12], [13, 15], [16, 20], [21, 25]]
+    if sha(SOURCE_RANGES) != SOURCE_RANGES_SHA:
+        raise ValueError("The source manifest for the six archived inputs changed")
+    archived = json.loads(SOURCE_RANGES.read_bytes())
+    intervals = [case["range"] for case in archived["leaves"]]
+    if intervals != [[1, 4], [5, 9], [10, 12], [13, 15], [16, 20], [21, 25]]:
+        raise ValueError("Archived interval order differs from degreeTenInterval")
+    receipt["intervals"] = intervals
+    receipt["archived_inputs"] = [{key: leaf[key] for key in ("range", "cnf_sha256", "proof_sha256")}
+                                  for leaf in archived["leaves"]]
+    receipt["native_replay_manifest_sha256"] = SOURCE_RANGES_SHA
     receipt["covered_counts"] = 25
     receipt["closed_controls"] = {"semantic_unsat": 2, "checker_rejections": 2}
     receipt["open_premises"] = ["The graph encoding gives the exact six formulas a model.",
