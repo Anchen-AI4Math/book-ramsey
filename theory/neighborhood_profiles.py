@@ -1,14 +1,14 @@
-"""Prune rooted 25-vertex colorings with red degree 13.
+"""Prune rooted 25-vertex colorings with red degree 12.
 
 Each red neighbor of the root has at most two red neighbors inside S. Hence
 the red graph on S is a disjoint union of paths (including singletons) and
 cycles of length >=3, uniquely determined by the component multiset.
 
 For each outside vertex, an attachment mask records its red adjacencies to S.
-Every feasible extension uses eleven masks, with repetitions allowed. Each
+Every feasible extension uses twelve masks, with repetitions allowed. Each
 row in the LP bounds total charges incurred by those masks at a vertex/edge
 in S. Rows with equal local descriptors are summed. Positive integer weights
-separating every individual mask exclude every multiset of eleven.
+separating every individual mask exclude every multiset of twelve.
 """
 from itertools import combinations
 from pathlib import Path
@@ -18,7 +18,7 @@ import time
 
 
 def profiles(d, start=0):
-    components = [(s,t) for s in range(1,14) for t in ('P','C') if t=='P' or s>=3]
+    components = [(s,t) for s in range(1,13) for t in ('P','C') if t=='P' or s>=3]
     if not d:
         yield []
         return
@@ -30,7 +30,7 @@ def profiles(d, start=0):
 
 
 def adjacency(profile):
-    neighbors = [0]*13
+    neighbors = [0]*12
     start = 0
     for size, kind in profile:
         edges = [(u,u+1) for u in range(start,start+size-1)]
@@ -47,12 +47,19 @@ def check(profile, masks, red, bit_counts):
     import numpy as np
     from scipy.optimize import linprog
 
-    full = (1<<13)-1
+    full = (1<<12)-1
     nbr = adjacency(profile)
     degree = [v.bit_count() for v in nbr]
-    # A blue root--outside spine has 10 other outside vertices available,
-    # hence at least one of those edges must be red. Total red degree <=13.
-    valid = bit_counts[masks] <= 12
+    e = sum(degree)//2
+    triangles = sum((k,t)==(3,'C') for k,t in profile)
+    # At d=12 the 12 external vertices contribute at least 12(2e-10).
+    # The weighted capacity of S is 17e-30-3i-3t.
+    gap = 7*e-90+3*degree.count(0)+3*triangles
+    if gap>0:
+        return dict(reason='hand',gap=gap)
+    # The blue root--outside spine forces >=2 red neighbors among the
+    # eleven other outside vertices. Total red degree is at most 12.
+    valid = bit_counts[masks] <= 10
     groups = {}
 
     def add(key,cap,charge):
@@ -61,13 +68,20 @@ def check(profile, masks, red, bit_counts):
         groups[key][0]+=cap
         groups[key][1]+=charge
 
-    for u in range(13):
+    # Vertices in paths of equal length and distance to the nearer endpoint
+    # are equivalent. Record a finer classification than internal degree.
+    component = []
+    for size,kind in profile:
+        for j in range(size):
+            pos = min(j,size-1-j) if kind=='P' else 0
+            component.append(f'{kind}{size}.{pos}')
+    for u in range(12):
         # Root and its internal red neighbors already use these degree slots.
-        add(f'd{degree[u]}',12-degree[u],red[u])
+        add(f'd-{component[u]}',11-degree[u],red[u])
         # Blue spine from the outside vertex to u must already pass inside S.
         potential = full ^ ((1<<u) | nbr[u])
         valid &= red[u] | (bit_counts[(~masks)&potential] <= 9)
-    for u,v in combinations(range(13),2):
+    for u,v in combinations(range(12),2):
         edge = (nbr[u]>>v)&1
         if edge:
             # The root itself is also a red page.
@@ -81,13 +95,13 @@ def check(profile, masks, red, bit_counts):
             return dict(reason='internal',edge=[u,v],cap=cap)
         if cap==0:
             valid &= ~charge
-        a,b=sorted((degree[u],degree[v]))
+        a,b=sorted((component[u],component[v]))
         add(f'e{edge}-{a}-{b}-{cap}',cap,charge)
     if not valid.any():
         return dict(reason='no_mask')
     keys=sorted(groups)
-    # A multiset of 11 actual masks would have average score <=0 in each row.
-    costs=np.stack([11*groups[k][1][valid]-groups[k][0] for k in keys],axis=1)
+    # A multiset of 12 actual masks would have average score <=0 in each row.
+    costs=np.stack([12*groups[k][1][valid]-groups[k][0] for k in keys],axis=1)
     costs=np.unique(costs,axis=0)
     # Solve a small relaxation on selected cost vectors. Each positive claim
     # is then tested on ALL distinct vectors with integer arithmetic.
@@ -121,10 +135,10 @@ def main():
         os.environ[key]='1'
     import numpy as np
     from collections import Counter
-    masks=np.arange(1<<13)
-    red=[((masks>>u)&1).astype(bool) for u in range(13)]
+    masks=np.arange(1<<12)
+    red=[((masks>>u)&1).astype(bool) for u in range(12)]
     counts=np.array([int(x).bit_count() for x in masks])
-    todo=list(profiles(13))
+    todo=list(profiles(12))
     start=time.monotonic()
     output={}
     for profile in todo:
@@ -133,8 +147,8 @@ def main():
         key=' '.join(f'{t}{s}' for s,t in profile)
         output[key]=check(profile,masks,red,counts)
     summary=Counter(r['reason'] for r in output.values())
-    print(json.dumps(dict(n=25,degree=13,profile_total=len(todo),examined=len(output),
+    print(json.dumps(dict(n=25,degree=12,profile_total=len(todo),examined=len(output),
                           counts=summary)),flush=True)
-    Path('degree13-profiles.json').write_text(json.dumps(output),encoding='utf-8')
+    Path('degree12-profiles.json').write_text(json.dumps(output),encoding='utf-8')
     print('::orx:: '+json.dumps(dict(phase='profiles',step=len(output),of=len(todo),
           m={'profiles_examined':len(output),'profiles_left':len(todo)-len(output)+summary['open']})),flush=True)
