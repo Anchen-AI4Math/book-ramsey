@@ -1,6 +1,6 @@
 # Book Ramsey numbers · 书图 Ramsey 数
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25126662.svg)](https://doi.org/10.5281/zenodo.25126662)
+[![DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25012801.svg)](https://doi.org/10.5281/zenodo.25012801)
 
 **[Lean 4.33.1 证明与复现指南 · Lean proof and reproduction](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a)** · [精确值定理](https://github.com/Anchen-AI4Math/book-ramsey/blob/068ff6645bf2dc1f4b52623711766e7d8211fe8a/RamseyExact.lean) · [下载源码 ZIP](https://github.com/Anchen-AI4Math/book-ramsey/archive/068ff6645bf2dc1f4b52623711766e7d8211fe8a.zip)
 
