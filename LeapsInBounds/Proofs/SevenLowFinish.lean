@@ -8,9 +8,8 @@ public import LeapsInBounds.Proofs.SevenLowBridge
 /-!
 # The complete 109-edge branch
 
-The graph-side proof is assembled with the nineteen already verified CNFs
-and LRAT certificates. The equality checks below are essential: the data
-used by the counting argument must be the exact data used by cellCNF.
+The formula builder and the counting argument share the same attachment
+tables. The 19 checked RUP traces only supply unsatisfiability.
 -/
 
 namespace LeapsInBounds.Proofs.SevenLowFinish
@@ -24,17 +23,15 @@ open LeapsInBounds.Proofs.SevenLowActualAttachments
 open LeapsInBounds.Proofs.SevenLowGood
 
 /-- The graph's low adjacency table is the table used by the certified CNF. -/
-theorem cellMasks_eq_data (k : Nat) (hk : k < 19) :
-    cellMasks k = masksData k := by
-  interval_cases k <;> decide
+theorem cellMasks_eq_data (k : Nat) (_hk : k < 19) :
+    cellMasks k = masksData k := rfl
 
 /-- The high attachment table is also the certified CNF's table, with order
 and every repeated attachment retained. -/
-theorem cellGroups_eq_data (k : Nat) (hk : k < 19) :
-    cellGroups k = groupsData k := by
-  interval_cases k <;> decide
+theorem cellGroups_eq_data (k : Nat) (_hk : k < 19) :
+    cellGroups k = groupsData k := rfl
 
-/-- The formerly outstanding graph-side obligation. -/
+/-- The graph-side assignment for every normalized cell. -/
 theorem cellCounts : CellCounts where
   produce := by
     intro A h h9 edges

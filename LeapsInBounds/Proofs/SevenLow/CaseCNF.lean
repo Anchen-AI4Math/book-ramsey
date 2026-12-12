@@ -1,6 +1,6 @@
 module
 
-public import LeapsInBounds.Proofs.RupSteps
+public import LeapsInBounds.Proofs.RupClause
 
 @[expose] public section
 

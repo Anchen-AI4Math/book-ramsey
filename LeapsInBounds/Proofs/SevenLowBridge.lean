@@ -7,30 +7,11 @@ public import LeapsInBounds.Proofs.BookRamseyUpper25
 @[expose] public section
 
 /-!
-# The one graph-side obligation left for `exclude_109`
+# From counts to a satisfying assignment
 
-`SevenLowCells.cellCNF_unsat` proves, from the nineteen archived LRAT certificates with no
-hypothesis left, that every one of the nineteen cell formulas is unsatisfiable.  The step that
-is still missing on the way to `MaxNineFamilyCertificates.exclude_109` is not a certificate
-step: it is the paper's normalisation.  A graph in the 109-edge branch has to name the cell it
-normalises to, carry the seven-low-vertex classification, and produce from its own red edges a
-satisfying assignment of that cell's formula.
-
-This module states that obligation once, as the field of a structure, and discharges
-everything else:
-
-* `CellModels.realize` — the graph-side obligation, unchanged and unproved;
-* `false_of_isModel` — a model of an unsatisfiable CNF is a contradiction;
-* `cellCNF_no_model` — no cell formula has a model, from `cellCNF_unsat`;
-* `exclude_109_of_cellModels` — the `exclude_109` field of `MaxNineFamilyCertificates`,
-  from `CellModels`.
-* `CellCounts` — the same graph-side obligation restated as counting constraints on the
-  cell's pair variables, with `of_cellCounts` proving that those constraints suffice to
-  build `CellModels` (via `SevenLowAssign.caseBuildWith_eval`).  Everything formula-sided is
-  discharged there, so the remaining work is purely combinatorial.
-
-There is no certificate hypothesis anywhere in this module, and none downstream of it: the
-certificates are consumed inside `cellCNF_unsat`, which is a kernel-checked theorem.
+The graph normalization in SevenLowFinish produces CellCounts. The assignment
+theorem constructs a model of the very same generated formula refuted by
+the compact RUP trace. No certificate is assumed in the bridge.
 -/
 
 namespace LeapsInBounds.Proofs.SevenLowBridge
@@ -122,8 +103,7 @@ structure CellCounts : Prop where
         ∀ c ∈ groupCons (cellMasks k) (cellGroups k) z, Good p c
 
 /-- Each of the nineteen cells has exactly eighteen outside vertices. -/
-theorem cellGroups_length (k : Nat) (hk : k < 19) : (cellGroups k).length = 18 := by
-  interval_cases k <;> decide
+theorem cellGroups_length (k : Nat) (hk : k < 19) : (cellGroups k).length = 18 := SevenLowGood.groupsData_length ⟨k, hk⟩
 
 /-- **Counting constraints give the model `realize` asks for.**  The model is read off the
 formula builder with `p` as its pair assignment; `caseBuildWith_eval` proves every clause of

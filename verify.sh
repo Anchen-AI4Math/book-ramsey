@@ -21,4 +21,5 @@ lake env bash -euc '
   timeout 300 lean -o .lake/build/lib/lean/Solution.olean Solution.lean
   timeout 300 leanchecker Solution
   timeout 600 lean --run Check.lean
+  timeout 600 lean -s65536 Compact109Rejects.lean
 '

@@ -13,13 +13,23 @@ lake exe cache get
 bash verify.sh
 ```
 
-The default Lake target alone is insufficient. The scheduler builds 1,163 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
+The default Lake target alone is insufficient. The scheduler builds 1,125 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
+
+## Compact proof for 109 edges
+
+In each of the 19 cells Lean constructs the formula directly from the graph tables. After tracing the conflict backwards and trimming unused reasons, 2,668 of 23,850 RUP additions suffice. [Compact.lean](LeapsInBounds/Proofs/SevenLow/Compact.lean) decodes 52,756 hint indices. Acceptance requires the existing bit checker on the generated formula. The decoder only proposes steps. The proof of graph coverage is still needed. [Compact109Rejects](Compact109Rejects.lean) checks two invalid traces.
+
+Run `python3 measure109.py` to count LF bytes. The exact proof imports 1,124 local files (30,509,276 bytes including its root). The 109 branch adds 492,062 bytes exclusive of shared imports. The previous public commit was fec90256c6bf6f2474a1adb4303a438ba0ecd1f1.
 
 ## Scope of the reported check
 
-On 2026-12-12 an AI agent working for Anchen0823 checked the roots **incrementally** on Linux aarch64 with previously compiled dependencies. The final sequence in verify.sh can be run with `bash verify.sh --incremental` after building those dependencies. The two root compilations and leanchecker replays passed. [Check.lean](Check.lean) compared theorem types across separately imported environments and traversed 275,397 constants from both solution declarations. [ExactDependencies.lean](ExactDependencies.lean) traced 275,445 constants from the numeric theorem. Only propext, Classical.choice and Quot.sound occurred. These checks trust imported binaries and shared constant names. The separate cold run was interrupted. No full cold verification, external Comparator run, third-party review or registry acceptance is claimed.
+On 2026-12-12 an AI agent working for Anchen0823 checked the roots **incrementally** on Linux aarch64 with previously compiled dependencies. The final sequence in verify.sh can be run with `bash verify.sh --incremental` after building those dependencies. The two root compilations and leanchecker replays passed. [Check.lean](Check.lean) compared theorem types across separately imported environments and traversed 275,314 constants from both solution declarations. [ExactDependencies.lean](ExactDependencies.lean) traced 275,362 constants from the numeric theorem. Only propext, Classical.choice and Quot.sound occurred. These checks trust imported binaries and shared constant names. The separate cold run on the previous revision was interrupted. No full cold verification, external Comparator run, third-party review or registry acceptance is claimed.
 
 For an independent comparison, review the Mathlib statements and Lake configuration first in a separate clean checkout. [comparator.json](comparator.json) targets both bounds with no definition holes. The standalone Comparator v4.33.0 and its locked lean4export are candidates for rebuilding under 4.33.1. Compatibility and resource requirements remain untested. Do not present this configuration as the author checker.
+
+## Licence
+
+Original project sources and verification scripts are provided under [Apache-2.0](LICENSE). Third-party code retains its notices and terms, including the Leaps in Bounds MIT licence and the native-trust Apache-2.0 licence. The preprint is a separate work.
 
 ## Argument and provenance
 

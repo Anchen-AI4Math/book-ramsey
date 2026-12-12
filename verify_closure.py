@@ -97,7 +97,7 @@ def build(name, key):
     mark(name).unlink(missing_ok=True)
     start = time.monotonic()
     cmd = [sys.executable, "-c", MEASURE, "timeout", "-k", "15", str(LIMIT),
-           "lean", "-o", str(obj(name)), str(source(name))]
+           "lean", "-s65536", "-o", str(obj(name)), str(source(name))]
     with (LOG / (name + ".out")).open("w") as f:
         p = subprocess.run(cmd, stderr=f, stdout=subprocess.PIPE, text=True)
     info = dict(module=name, sha=key, rc=p.returncode,
