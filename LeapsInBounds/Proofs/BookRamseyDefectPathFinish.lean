@@ -30,7 +30,9 @@ def permitted (t : Choice) (x : Bool) : Bool :=
 
 theorem switch_reduced (hr : Reduced a b t) (x : Bool) (ok : permitted t x = true) :
     Reduced a ((switchB x).trans b) t := by
-  have h := of_decide_eq_true ok
+  unfold permitted at ok
+  rw [decide_eq_true_eq] at ok
+  have h := ok
   have hl (i) := (h i).1
   refine ⟨relabel hr.1 _ hl,?_,?_⟩
   · funext i
