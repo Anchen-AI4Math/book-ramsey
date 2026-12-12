@@ -1,5 +1,4 @@
 module
-public import LeapsInBounds.Proofs.OneLow112.WeightedPilot
 public import LeapsInBounds.Proofs.OneLow112.StageA
 public import Mathlib.Data.List.FinRange
 @[expose] public section
@@ -65,16 +64,4 @@ theorem reject {A : Fin 25 → Fin 25 → ℤ} {r : Fin 25} {S T : Finset (Fin 2
   have checked : check112 (cfg112 M) (initState112 M) c = true := by rw [e]; exact ok
   exact check112_sound _ _ c checked R (initState112_valid h β' M len three R)
 
-/-- One canonical deficit eliminated from the graph branch, without any table hypotheses. -/
-theorem remaining_112 {A : Fin 25 → Fin 25 → ℤ}
-    (h : Avoiding 2 9 A) (cap : ∀ u, deg A u ≤ 9) (h112 : redEdgeCount A = 112) :
-    ∃ d ∈ surv828, d ≠ survSep00 ∧ ¬Certified d := by
-  obtain ⟨r,S,T,ψ,root,ht,hu,_,dt,cyc,valid,least⟩ := canonical_deficit_112 h cap h112
-  have bad := reject h root ht hu dt cyc
-  refine ⟨_,Prefix.stageA_ok _ valid least,?_,bad⟩
-  intro e
-  rw [e] at bad
-  exact bad Pilot.sep_certified
-
-#print axioms remaining_112
 end LeapsInBounds.Proofs.OneLow112.Packed

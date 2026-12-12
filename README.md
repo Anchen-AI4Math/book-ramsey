@@ -13,17 +13,23 @@ lake exe cache get
 bash verify.sh
 ```
 
-The default Lake target alone is insufficient. The scheduler builds 1,125 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
+The default Lake target alone is insufficient. The scheduler builds 1,128 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
 
 ## Compact proof for 109 edges
 
 In each of the 19 cells Lean constructs the formula directly from the graph tables. After tracing the conflict backwards and trimming unused reasons, 2,668 of 23,850 RUP additions suffice. [Compact.lean](LeapsInBounds/Proofs/SevenLow/Compact.lean) decodes 52,756 hint indices. Acceptance requires the existing bit checker on the generated formula. The decoder only proposes steps. The proof of graph coverage is still needed. [Compact109Rejects](Compact109Rejects.lean) checks two invalid traces.
 
-Run `python3 measure109.py` to count LF bytes. The exact proof imports 1,124 local files (30,509,276 bytes including its root). The 109 branch adds 492,062 bytes exclusive of shared imports. The previous public commit was fec90256c6bf6f2474a1adb4303a438ba0ecd1f1.
+## Compact proof for 111 and 112 edges
+
+For 111 edges, the triangle subcase covers 766 layouts. The 709 Duel layouts use dictionary-coded trees and 57 Cohort layouts reconstruct propagation sequences. Fourteen orbit proofs rebuild masks and cuts. The proof checks the reconstructed witnesses, including each required child. The path subcase is unchanged.
+
+For 112 edges, Lean rebuilds the index from 828 residual rows. The ordered index has 16,113 keys in 64 blocks and 63 separators. The certificate tree and the coverage of the index are checked separately. Neither the hint dictionary nor the heuristic choice of pivots is trusted.
+
+From this directory run `python3 measure109.py`, `python3 measure111.py` and `python3 measure112.py`. The local import closure of RamseyExact, counting each LF-normalized file once, has 1,127 files and 10,430,364 bytes. The [previous release](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) had 30,509,276 bytes. These figures describe source size only.
 
 ## Scope of the reported check
 
-On 2026-12-12 an AI agent working for Anchen0823 checked the roots **incrementally** on Linux aarch64 with previously compiled dependencies. The final sequence in verify.sh can be run with `bash verify.sh --incremental` after building those dependencies. The two root compilations and leanchecker replays passed. [Check.lean](Check.lean) compared theorem types across separately imported environments and traversed 275,314 constants from both solution declarations. [ExactDependencies.lean](ExactDependencies.lean) traced 275,362 constants from the numeric theorem. Only propext, Classical.choice and Quot.sound occurred. These checks trust imported binaries and shared constant names. The separate cold run on the previous revision was interrupted. No full cold verification, external Comparator run, third-party review or registry acceptance is claimed.
+On 2026-12-13 an AI agent working for Anchen0823 reran the final checks **incrementally** on Linux aarch64 using existing compiled imports. Both roots passed leanchecker. [Check.lean](Check.lean) matched the separate Challenge and Solution statements and visited 101,598 constants. [ExactDependencies.lean](ExactDependencies.lean) reached 101,646 constants from the numeric theorem, including all 278 required declarations. Both audits found only propext, Classical.choice and Quot.sound. The negative tests also passed. This author-side procedure trusts the imported binaries and shared constant names. No fresh 4.33.1 cold build, independent certification or registry acceptance is claimed.
 
 For an independent comparison, review the Mathlib statements and Lake configuration first in a separate clean checkout. [comparator.json](comparator.json) targets both bounds with no definition holes. The standalone Comparator v4.33.0 and its locked lean4export are candidates for rebuilding under 4.33.1. Compatibility and resource requirements remain untested. Do not present this configuration as the author checker.
 
