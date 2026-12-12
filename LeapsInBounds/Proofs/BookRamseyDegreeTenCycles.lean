@@ -501,8 +501,6 @@ private theorem testBit_initA10 (M : List ℕ) (i j : Fin 14) :
   rw [testBit_initA10_fold 14 i.val j.val i.isLt j.isLt M]
   simp only [j.isLt, decide_true, Bool.true_and]
   congr 1
-  apply Bool.eq_iff_iff.mpr
-  simp [Fin.ext_iff]
 
 /-- Anchored configuration realization for a degree-10 rooted graph. -/
 theorem realized_of_anchors {A : Fin 25 → Fin 25 → ℤ} {r : Fin 25} {S T : Finset (Fin 25)}
