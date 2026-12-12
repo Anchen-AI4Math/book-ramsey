@@ -1,14 +1,14 @@
 # Book Ramsey numbers · 书图 Ramsey 数
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25012802.svg)](https://doi.org/10.5281/zenodo.25012802)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25126662.svg)](https://doi.org/10.5281/zenodo.25126662)
 
 **[Lean 4.33.1 证明与复现指南 · Lean proof and reproduction](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a)** · [精确值定理](https://github.com/Anchen-AI4Math/book-ramsey/blob/068ff6645bf2dc1f4b52623711766e7d8211fe8a/RamseyExact.lean) · [下载源码 ZIP](https://github.com/Anchen-AI4Math/book-ramsey/archive/068ff6645bf2dc1f4b52623711766e7d8211fe8a.zip)
 
-论文 v1 给出 **R(B₃,B₁₀) = 25** 的计算机辅助证明。后续 Lean 证明已覆盖 24 点下界和 25 点上界。点击上方链接即可打开固定源码，解压后在包含 `RamseyExact.lean` 的目录中按指南运行。109 边分支保留 19 个分类，由 Lean 生成公式并检查精简后的反驳。
+[论文 v2](https://doi.org/10.5281/zenodo.25126662) 补充了完整的 Lean 形式化与可迁移的证明方法。论文 v1 给出 **R(B₃,B₁₀) = 25** 的计算机辅助证明。后续 Lean 证明已覆盖 24 点下界和 25 点上界。点击上方链接即可打开固定源码，解压后在包含 `RamseyExact.lean` 的目录中按指南运行。109 边分支保留 19 个分类，由 Lean 生成公式并检查精简后的反驳。
 
 The [compact Lean snapshot](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) proves both bounds. The author-side incremental checks passed with previously built imports. An independent verification of this release is pending. The v1 computational evidence remains available below.
 
-- **论文与引用：** [Zenodo v1 DOI](https://doi.org/10.5281/zenodo.25012802) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.book-ramsey-number-three-ten) · [PDF](publication/v1/paper.pdf) · [CITATION.cff](CITATION.cff)
+- **论文与引用：** [Zenodo v2 DOI（最新版）](https://doi.org/10.5281/zenodo.25126662) · [Zenodo v1 DOI](https://doi.org/10.5281/zenodo.25012802) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.book-ramsey-number-three-ten) · [v1 PDF](publication/v1/paper.pdf) · [CITATION.cff](CITATION.cff)
 - **25 点证书：** [v1-proof-data](https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data) · [离线复现步骤](publication/v1/reproducibility.md) · [分类结果表](publication/v1/computational-results.csv)
 - **证明范围与核查：** [v1 状态](STATUS.md) · [v1 审计报告](publication/v1/audit-report.md) · [AI 使用披露](publication/v1/ai-assistance.md)
 
