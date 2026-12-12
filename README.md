@@ -1,6 +1,12 @@
 # R(B₃, B₁₀) = 25 · Palomar candidate
 
-This standalone Lean 4.36.0 port targets the exact book Ramsey number. Its [4.33.1 predecessor](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) has an author-side incremental check. The port needs separate verification. Compare [Challenge.lean](Challenge.lean) with [Solution.lean](Solution.lean) using [comparator.json](comparator.json). From a clean checkout use `lake exe cache get` and `lake build Challenge Solution`. The pinned reusable workflow runs the full Palomar mechanical preflight.
+This standalone Lean 4.36.0 port targets the exact book Ramsey number. Its [4.33.1 predecessor](https://github.com/Anchen-AI4Math/book-ramsey/tree/b2cd642646c5e1f86819aacd60e81bf506b7e814) has an author-side incremental check. The port needs separate verification. Compare [Challenge.lean](Challenge.lean) with [Solution.lean](Solution.lean) using [comparator.json](comparator.json). From a clean checkout use `lake exe cache get` and `lake build Challenge Solution`. The pinned reusable workflow runs the full Palomar mechanical preflight.
+
+## What changed in this candidate
+
+The 111-edge triangle proof reconstructs cuts, trees and orbit witnesses for the same 766 layouts. For 112 edges, Lean regenerates the sorted index from 828 rows and checks the resulting certificate tree. The [published v2 paper](https://doi.org/10.5281/zenodo.25126662) cites the earlier 109-only compression.
+
+The [first preflight](https://github.com/Anchen-AI4Math/book-ramsey/actions/runs/48981304260) reported three build failures. Lean 4.36 packs CNF clauses. The adapter now reads their literal lists, the graph construction builds clauses with `ofLiterals`, and the evaluation lemma is proved by clause induction. Three strong induction cases use the new branch name. The target statements and permitted axioms are unchanged.
 
 ## Mathematical account
 

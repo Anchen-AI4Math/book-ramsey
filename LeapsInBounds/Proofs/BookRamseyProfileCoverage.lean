@@ -551,7 +551,7 @@ theorem no_pendant {n : ℕ} {g : Fin n → Fin n → ℤ} (hg : IsGraph g) :
       (nbr g A a).card = 1 → (∀ w ∈ A, w ≠ a → (nbr g A w).card = 2) → False := by
   intro m
   induction m using Nat.strong_induction_on with
-  | h m ih =>
+  | ind m ih =>
     intro A a hcard ha h1 h2
     have hmpos : 0 < m := by
       have := Finset.card_pos.mpr ⟨a, ha⟩; omega
@@ -751,7 +751,7 @@ theorem path_or_cycle_aux {n : ℕ} {g : Fin n → Fin n → ℤ} (hg : IsGraph 
         ∀ a b, g (e a) (e b) = compAdj c 0 a.val b.val := by
   intro m
   induction m using Nat.strong_induction_on with
-  | h m ih =>
+  | ind m ih =>
     intro V hcard hV hconn hdeg
     by_cases hm0 : m = 0
     · exfalso
@@ -1056,7 +1056,7 @@ theorem profile_of_graph_aux {n : ℕ} {g : Fin n → Fin n → ℤ} (hg : IsGra
         ∀ a b, g (e a) (e b) = canonAdjAux cs 0 a.val b.val := by
   intro m
   induction m using Nat.strong_induction_on with
-  | h m ih =>
+  | ind m ih =>
     intro V lo hcard hdeg hlo
     by_cases hm0 : m = 0
     · refine ⟨[], fun a => absurd a.isLt (by omega), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

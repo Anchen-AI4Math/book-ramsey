@@ -43,7 +43,10 @@ non-`module` files and are imported from `module` files here, which Lean forbids
 3. an `@[expose] public section` line is added, so that the definitions are visible to the
    importing modules.
 
-The proofs of `LratBitsSound` and the statements of `LratAdapter` are byte-for-byte upstream.
+The proofs of `LratBitsSound` are unchanged. For Lean 4.36 we also modified
+`LratAdapter.lean` to read the literal lists of packed clauses. Its soundness
+proof uses the project lemma `Rup.clause_eval_eq`, proved by clause induction.
+The conclusion still refers to `Std.Sat.CNF.Unsat`.
 
 ## Rejected alternative
 

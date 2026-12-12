@@ -1223,12 +1223,11 @@ theorem groupCons_terms_le (masks groups : List (List Bool)) (z : Nat)
 
 /-- Reading the model off the builder as `CNF.eval`. -/
 theorem eval_of_all {cs : List Clause} {a : Nat → Bool} (h : cs.all (holdsB a) = true) :
-    CNF.eval a (⟨cs.toArray⟩ : CNF Nat) = true := by
-  have h1 : (⟨cs.toArray⟩ : CNF Nat).clauses.toList.all (fun c => holdsB a c) = true := by
-    simpa using h
-  have h2 : (⟨cs.toArray⟩ : CNF Nat).clauses.all (fun c => c.eval a) = true := by
-    simpa [clause_eval_eq] using h1
-  exact h2
+    CNF.eval a (⟨(cs.map CNF.Clause.ofLiterals).toArray⟩ : CNF Nat) = true := by
+  rw [CNF.eval, ← Array.all_toList]
+  simp only [List.toList_toArray, List.all_map, Function.comp_def, clause_eval_eq,
+    CNF.Clause.literals_ofLiterals]
+  exact h
 
 /-! ### The clause list does not depend on the assignment
 
@@ -1705,7 +1704,7 @@ theorem holdsB_shift (p : Nat → Bool) (c : Clause) (hpos : ∀ l ∈ c, 1 ≤ 
 by the shifted assignment. -/
 theorem eval_shift {cs : List Clause} {p : Nat → Bool}
     (h : ∀ c ∈ cs, holdsB p c = true) (hpos : ∀ c ∈ cs, ∀ l ∈ c, 1 ≤ l.1) :
-    CNF.eval (fun w => p (w + 1)) (⟨(cs.map shift).toArray⟩ : CNF Nat) = true := by
+    CNF.eval (fun w => p (w + 1)) (⟨((cs.map shift).map CNF.Clause.ofLiterals).toArray⟩ : CNF Nat) = true := by
   refine eval_of_all ?_
   rw [List.all_eq_true]
   intro c hc
@@ -1724,7 +1723,7 @@ theorem caseBuildWith_eval (masks groups : List (List Bool)) (p : Nat → Bool)
     (hlen : groups.length = 18)
     (hg : ∀ z ∈ List.range groups.length, ∀ c ∈ groupCons masks groups z, Good p c) :
     CNF.eval (fun w => (caseBuildWith masks groups p).2.2 (w + 1))
-      (⟨(caseCNFList masks groups).toArray⟩ : CNF Nat) = true := by
+      (⟨((caseCNFList masks groups).map CNF.Clause.ofLiterals).toArray⟩ : CNF Nat) = true := by
   have hN : 153 = groups.length * (groups.length - 1) / 2 := by
     rw [hlen]
   have hl : ∀ z ∈ List.range groups.length, ∀ c ∈ groupCons masks groups z,

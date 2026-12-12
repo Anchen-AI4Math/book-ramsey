@@ -19,6 +19,10 @@ abbrev Clause := List Lit
 def holdsB (b : Nat → Bool) (c : Clause) : Bool := c.any (fun l => b l.1 == l.2)
 
 theorem clause_eval_eq {a : Nat → Bool} {c : CNF.Clause Nat} :
-    c.eval a = holdsB a c := rfl
+    c.eval a = holdsB a c.literals := by
+  unfold holdsB
+  induction c using CNF.Clause.inductionOn with
+  | empty => simp
+  | add c atom pol ih => simp [ih, Bool.or_comm]
 
 end LeapsInBounds.Proofs.Rup

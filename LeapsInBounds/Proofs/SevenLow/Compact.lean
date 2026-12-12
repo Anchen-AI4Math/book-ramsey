@@ -16,7 +16,7 @@ open Std.Sat LratBits SevenLowGood CaseCNF
 abbrev cellMasks := masksData
 abbrev cellGroups := groupsData
 def cellCNFList (k : Nat) := caseCNFList (cellMasks k) (cellGroups k)
-def cellCNF (k : Nat) : CNF Nat := ⟨(cellCNFList k).toArray⟩
+def cellCNF (k : Nat) : CNF Nat := ⟨((cellCNFList k).map CNF.Clause.ofLiterals).toArray⟩
 
 /-- Index of the unique opposite bit, for the 13-bit variable range.
 On a malformed hint the checker can reject the proposed annotation. -/
@@ -55,7 +55,7 @@ def actions (k : Nat) (codes : List Nat) : List (List BAct) :=
 theorem refute (k : Nat) (codes : List Nat)
     (h : checkBits (cellCNFList k) (actions k codes) = true) : (cellCNF k).Unsat :=
   unsat_of_checkBits _ (actions k codes) (by
-    rw [toL, cellCNF, List.toList_toArray]
-    exact h)
+    simpa only [toL, cellCNF, List.toList_toArray, List.map_map, Function.comp_def,
+      CNF.Clause.literals_ofLiterals, List.map_id'] using h)
 
 end LeapsInBounds.Proofs.SevenLow.Cells
