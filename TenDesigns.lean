@@ -1,9 +1,12 @@
-import LeapsInBounds.Proofs.SevenLowFinish
-import LeapsInBounds.Proofs.BookRamseyDegreeTenFinish
-import LeapsInBounds.Proofs.BookRamseyDefectPentaForkJoin
-import LeapsInBounds.Proofs.OneLow112.Finish112
-import LeapsInBounds.Proofs.BookRamseyDefectFour
-import Platform
+module
+public import LeapsInBounds.Proofs.SevenLowFinish
+public import LeapsInBounds.Proofs.BookRamseyDegreeTenFinish
+public import LeapsInBounds.Proofs.BookRamseyDefectPentaForkJoin
+public import LeapsInBounds.Proofs.OneLow112.Finish112
+public import LeapsInBounds.Proofs.BookRamseyDefectFour
+public import Platform
+@[expose] public section
+
 
 /-! The open cases are explicit hypotheses of the forward construction.
 The converse uses the same avoidance semantics, including the empty-set

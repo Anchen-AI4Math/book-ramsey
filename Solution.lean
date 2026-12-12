@@ -1,4 +1,7 @@
-import RamseyExact
+module
+public import RamseyExact
+@[expose] public section
+
 
 theorem Review.bookUpper :
     ∀ G : SimpleGraph (Fin 25),

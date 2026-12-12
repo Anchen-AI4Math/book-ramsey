@@ -1,4 +1,7 @@
-import LeapsInBounds.Proofs.SevenLow.Case004Bits
+module
+public import LeapsInBounds.Proofs.SevenLow.Case004Bits
+@[expose] public section
+
 
 open LeapsInBounds.Proofs.SevenLow
 open Cells LratBits

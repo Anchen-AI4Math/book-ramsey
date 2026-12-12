@@ -1,9 +1,12 @@
-import Mathlib.Order.Lattice.Nat
-import Mathlib.Data.Finset.Card
-import Mathlib.Data.Fintype.Basic
-import Mathlib.Data.Fintype.Prod
-import Mathlib.Data.Fintype.Fin
-import Mathlib.Tactic.FinCases
+module
+public import Mathlib.Order.Lattice.Nat
+public import Mathlib.Data.Finset.Card
+public import Mathlib.Data.Fintype.Basic
+public import Mathlib.Data.Fintype.Prod
+public import Mathlib.Data.Fintype.Fin
+public import Mathlib.Tactic.FinCases
+@[expose] public section
+
 
 namespace BookRamsey
 abbrev Coloring (n : ℕ) := Fin n → Fin n → Bool

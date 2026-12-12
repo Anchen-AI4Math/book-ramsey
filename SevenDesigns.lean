@@ -1,5 +1,8 @@
-import EightDesigns
-import LeapsInBounds.Proofs.BookRamseyDefectShapeClose
+module
+public import EightDesigns
+public import LeapsInBounds.Proofs.BookRamseyDefectShapeClose
+@[expose] public section
+
 
 namespace BookRamsey.SevenDesigns
 open LeapsInBounds.Proofs.BookRamseyDefectQuotient

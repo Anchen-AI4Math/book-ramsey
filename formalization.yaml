@@ -1,0 +1,84 @@
+version: v0.4
+project:
+  name: The exact book Ramsey number R(B3, B10) = 25
+  description: >-
+    A red-blue colouring on 24 vertices avoiding a red three-page book
+    and a blue ten-page book exists, but every colouring on 25 vertices
+    contains one of these books. The proof reduces the upper bound by
+    degree, classifies the remaining attachments and checks finite
+    contradictions, including compact RUP derivations and integer cuts.
+  authors: [Yuxuan Xu]
+  responsible_maintainers: [Yuxuan Xu]
+  license: Apache-2.0
+classification:
+  arxiv: [math.CO]
+  msc2020: [05C55]
+sources:
+  - title: The exact book Ramsey number R(B3, B10) = 25
+    authors: [Yuxuan Xu]
+    id: https://doi.org/10.5281/zenodo.25012802
+    type: paper
+    location: Theorem 1, p. 15, version 1
+    relationship: formalizes
+    author_endorsement: participated
+    note: Same exact result. The finite reductions differ from the archived computation.
+  - title: Leaps in Bounds, order-24 witness for book-ramsey-3-10
+    authors: [himin397]
+    id: https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-lower-25.yml
+    relationship: adapts
+    note: The published graph supplies the lower bound.
+  - title: Leaps in Bounds, weighted red triangles
+    id: https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/formal/LeapsInBounds/Proofs/BookRamseyWeighted.lean
+    relationship: adapts
+    license: MIT
+    note: The deficit identity and the graph representation are reused.
+  - title: BookRamseyGen and the order-26 bound
+    authors: [Ruslan Varfolomeev]
+    id: https://github.com/daniel-munro/leaps-in-bounds/pull/407
+    relationship: background
+    note: The histogram approach inspired a uniform local obstruction after the first preprint.
+  - title: native-trust LRAT bit checker
+    id: https://github.com/tejasvi/native-trust/tree/903d989f4b1057ab97c7ed5b7cd7bd78e4c3bc28
+    relationship: adapts
+    license: Apache-2.0
+    note: Adapted module layout for the checked RUP steps.
+related_formalizations:
+  - id: https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a
+    relationship: supersedes
+    note: This is a toolchain and module-system port of the same Lean 4.33.1 proof.
+status:
+  scope: Both bounds for this exact value. No classification of all extremal colourings is claimed.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+automation:
+  methods:
+    - method: agent
+      framework: Codex and project AI agents
+      tool_setup: Lean, Lake, Python, finite graph search, SAT and linear programming
+      prompting_notes: Develop and audit graph reductions and require kernel-checked finite certificates.
+  notes: >-
+    Human-directed AI-assisted research. Agents worked on literature, search, mathematical
+    reductions, Lean code, proof generation, debugging, checking, the manuscript and the port.
+    The complete model-by-model attribution for earlier tasks is unavailable.
+fidelity:
+  divergences: The formal proof gives a different finite decomposition from the v1 computation, with the same endpoints.
+review:
+  status: self-assessed
+  notes: >-
+    Author-side incremental checks passed on the 4.33.1 predecessor.
+    The current 4.36.0 port requires its own verification. No independent review is claimed.
+alignment:
+  namespace: Review
+  statements:
+    - source: Theorem 1 and the 24-vertex construction
+      lean: Review.bookLower
+      module: Solution
+      status: formalized
+      note: An avoiding graph on 24 vertices.
+    - source: Theorem 1
+      lean: Review.bookUpper
+      module: Solution
+      status: formalized
+      note: Every graph on 25 vertices has one of the required books.
+acknowledgements: See README for prior work and third-party code notices.

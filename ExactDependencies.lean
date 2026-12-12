@@ -1,4 +1,7 @@
-import Lean
+module
+public import Lean
+@[expose] public section
+
 
 /-! Standalone diagnostic for the compiled theorem. This file is never imported
 by a proof. Follow constant references in types and bodies, including the

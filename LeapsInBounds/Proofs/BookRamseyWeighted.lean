@@ -85,19 +85,19 @@ theorem deficit_diag (h : Avoiding r b A) (i : Fin N) : deficit r b A i i = 0 :=
     rw [h.symm k i]
     rcases h.binary i k with hb | hb <;> simp [hb]
   unfold deficit
-  rw [h.loopless i, hc, if_pos rfl]
+  rw [h.loopless i, hc, ite_eq_left rfl]
   ring
 
 theorem red_common (h : Avoiding r b A) (i j : Fin N) (hr : A i j = 1) :
     common A i j = r - deficit r b A i j := by
   unfold deficit
-  rw [hr, if_neg (red_ne h hr)]
+  rw [hr, ite_eq_right (red_ne h hr)]
   ring
 
 theorem blue_pair_red_common (r b : ℤ) (i j : Fin N) (hne : i ≠ j) (hb : A i j = 0) :
     common A i j = deg A i + deg A j - ((N : ℤ) - 2 - b) - deficit r b A i j := by
   unfold deficit
-  rw [hb, if_neg hne]
+  rw [hb, ite_eq_right hne]
   ring
 
 theorem blue_common_on_pair (h : Avoiding r b A) (i j : Fin N) (hne : i ≠ j) :
@@ -111,7 +111,7 @@ theorem blue_common_on_pair (h : Avoiding r b A) (i j : Fin N) (hne : i ≠ j) :
     · by_cases hj : k = j
       · subst k
         simp [blueAdj, hne, Ne.symm hne, h.loopless]
-      · simp only [blueAdj, if_neg (Ne.symm hi), if_neg hj, if_neg hi, h.symm k j]
+      · simp only [blueAdj, ite_eq_right (Ne.symm hi), ite_eq_right hj, ite_eq_right hi, h.symm k j]
         ring
   unfold common deg
   rw [show (∑ k, blueAdj A i k * blueAdj A k j) = _ from

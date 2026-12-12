@@ -1,6 +1,9 @@
-import TwoDesigns
-import LeapsInBounds.Proofs.BookRamseyDefectTriangleClose
-import LeapsInBounds.Proofs.BookRamseyDefectPath
+module
+public import TwoDesigns
+public import LeapsInBounds.Proofs.BookRamseyDefectTriangleClose
+public import LeapsInBounds.Proofs.BookRamseyDefectPath
+@[expose] public section
+
 
 namespace BookRamsey
 open LeapsInBounds.Proofs.BookRamseyDefectQuotient

@@ -1,11 +1,14 @@
-import BookRamsey
-import LeapsInBounds.Proofs.BookRamsey310
-import LeapsInBounds.Proofs.BookRamseyCover
-import LeapsInBounds.Proofs.BookRamseyPaperCounts
-import LeapsInBounds.Proofs.BookRamseyMaxNine
-import LeapsInBounds.Proofs.BookRamsey310Classification
-import LeapsInBounds.Proofs.BookRamseyUpper25
-import SamplingIdentities
+module
+public import BookRamsey
+public import LeapsInBounds.Proofs.BookRamsey310
+public import LeapsInBounds.Proofs.BookRamseyCover
+public import LeapsInBounds.Proofs.BookRamseyPaperCounts
+public import LeapsInBounds.Proofs.BookRamseyMaxNine
+public import LeapsInBounds.Proofs.BookRamsey310Classification
+public import LeapsInBounds.Proofs.BookRamseyUpper25
+public import SamplingIdentities
+@[expose] public section
+
 
 namespace BookRamsey
 

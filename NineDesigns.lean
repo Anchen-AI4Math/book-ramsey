@@ -1,5 +1,8 @@
-import TenDesigns
-import LeapsInBounds.Proofs.BookRamseyDefectDoubleClose
+module
+public import TenDesigns
+public import LeapsInBounds.Proofs.BookRamseyDefectDoubleClose
+@[expose] public section
+
 
 namespace BookRamsey.NineDesigns
 open LeapsInBounds.Proofs.BookRamseyDefectQuotient

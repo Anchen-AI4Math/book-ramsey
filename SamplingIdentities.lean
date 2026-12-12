@@ -1,3 +1,6 @@
+module
+
+@[expose] public section
 /-
 Outer-vertex sampling identities for the 26-vertex extension certificate.
 

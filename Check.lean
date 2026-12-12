@@ -1,4 +1,7 @@
-import Lean
+module
+public import Lean
+@[expose] public section
+
 
 /-! Author-side check on existing oleans. Keep the statement and solution in
 separate environments. Run only with trusted inputs. No sandbox or full replay. -/

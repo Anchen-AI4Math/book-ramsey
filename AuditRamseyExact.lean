@@ -1,4 +1,7 @@
-import RamseyExact
+module
+public import RamseyExact
+@[expose] public section
+
 
 open BookRamsey
 open LeapsInBounds.Proofs.BookRamseyDefectQuotient

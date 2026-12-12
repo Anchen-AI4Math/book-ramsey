@@ -1,39 +1,18 @@
-# R(B₃, B₁₀) = 25 · Lean proof for review
+# R(B₃, B₁₀) = 25 · Palomar candidate
 
-This standalone snapshot contains the Lean sources needed for the theorem and its checks. The target for Leaps in Bounds is **Review.bookUpper** in [Solution.lean](Solution.lean). Its type expands UpperBound 3 10 25 using only Mathlib. A book needs a spine and distinct common neighbours. Edges among the pages are unrestricted. [StatementMatch.lean](StatementMatch.lean) proves both matches by Iff.rfl. The statement file corresponds to [the platform definition](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/formal/LeapsInBounds/Statements/BookRamsey.lean), Git blob 2193ea36bccd9a0f6f19aebd678a397e978b5004.
+This standalone Lean 4.36.0 port targets the exact book Ramsey number. Its [4.33.1 predecessor](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) has an author-side incremental check. The port needs separate verification. Compare [Challenge.lean](Challenge.lean) with [Solution.lean](Solution.lean) using [comparator.json](comparator.json). From a clean checkout use `lake exe cache get` and `lake build Challenge Solution`. The pinned reusable workflow runs the full Palomar mechanical preflight.
 
-[RamseyExact.lean](RamseyExact.lean) proves BookRamsey.ramsey_3_10 without hypotheses. The internal Ramsey number is the infimum over forcing orders for symmetric loopless Boolean colourings. [TenDesigns.lean](TenDesigns.lean) bridges to simple graphs. The independent formulation in [Challenge.lean](Challenge.lean) asks for the upper statement on 25 and a simultaneous avoidance witness on 24. It imports only Mathlib. Its two holes belong exclusively to the specification. Solution does not import Challenge.
+## Mathematical account
 
-## Reproduce
+A book consists of an edge with a prescribed number of common neighbours, with no restriction on edges among the pages. For the lower bound use the published graph on 24 vertices. Its red edges have at most one common red neighbour and its blue edges at most nine common blue neighbours. For the upper bound represent the red graph by a symmetric binary matrix with zero diagonal. Under avoidance, red and blue spines have at most two and nine pages. The global deficit identity, degree bounds and the path or cycle components of a red neighbourhood eliminate maximum degree above ten. Six residual long-cycle profiles exclude degree ten.
 
-On Linux use elan, Python 3.10+, Git and GNU timeout. Review sources before running in an isolated environment. Use Lean 4.33.1 and Mathlib 0df444a360eaa60ab8c11dca51a86af692955474. From this directory in a clean checkout run
+The remaining degrees are eight and nine. The handshake identity makes the number of degree-eight vertices 225 minus twice the edge count. A pair budget leaves 109–112 red edges. For 109 edges, the graph assignment satisfies one of nineteen formulas. The same graph tables generate the clauses refuted by checked RUP steps. For 112 edges the proof covers both index ranges in the residual row systems. For 110 and 111, partition high vertices by their sets of low neighbours. Intersections of two pivot rows give four class sizes in each part and permit simultaneous relabelling. Weighted row capacities close five residual 110 designs. The two 111 designs use a triangle block cover and marked path tables. Integer cuts give lower bounds on individual admissible columns whose sum exceeds the capacity bound for all seven. The solver only proposes coefficients.
 
-```sh
-lake exe cache get
-bash verify.sh
-```
+The upper bound and the order-24 witness together determine the least forcing order by restriction to smaller vertex sets. The independent formulation needs no private definitions or numerical search assumptions. The main contribution relative to the existing verified lower bound and the order-26 bound is the exclusion at 25. This is a formalization of a result already stated in the author's computational preprint.
 
-The default Lake target alone is insufficient. The scheduler builds 1,125 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
-
-## Compact proof for 109 edges
-
-In each of the 19 cells Lean constructs the formula directly from the graph tables. After tracing the conflict backwards and trimming unused reasons, 2,668 of 23,850 RUP additions suffice. [Compact.lean](LeapsInBounds/Proofs/SevenLow/Compact.lean) decodes 52,756 hint indices. Acceptance requires the existing bit checker on the generated formula. The decoder only proposes steps. The proof of graph coverage is still needed. [Compact109Rejects](Compact109Rejects.lean) checks two invalid traces.
-
-Run `python3 measure109.py` to count LF bytes. The exact proof imports 1,124 local files (30,509,276 bytes including its root). The 109 branch adds 492,062 bytes exclusive of shared imports. The previous public commit was fec90256c6bf6f2474a1adb4303a438ba0ecd1f1.
-
-## Scope of the reported check
-
-On 2026-12-12 an AI agent working for Anchen0823 checked the roots **incrementally** on Linux aarch64 with previously compiled dependencies. The final sequence in verify.sh can be run with `bash verify.sh --incremental` after building those dependencies. The two root compilations and leanchecker replays passed. [Check.lean](Check.lean) compared theorem types across separately imported environments and traversed 275,314 constants from both solution declarations. [ExactDependencies.lean](ExactDependencies.lean) traced 275,362 constants from the numeric theorem. Only propext, Classical.choice and Quot.sound occurred. These checks trust imported binaries and shared constant names. The separate cold run on the previous revision was interrupted. No full cold verification, external Comparator run, third-party review or registry acceptance is claimed.
-
-For an independent comparison, review the Mathlib statements and Lake configuration first in a separate clean checkout. [comparator.json](comparator.json) targets both bounds with no definition holes. The standalone Comparator v4.33.0 and its locked lean4export are candidates for rebuilding under 4.33.1. Compatibility and resource requirements remain untested. Do not present this configuration as the author checker.
-
-## Licence
+Ruslan Varfolomeev's [histogram method](https://github.com/daniel-munro/leaps-in-bounds/pull/392) prompted reconsideration of the low-degree sampling cases. At order 25, a vertex of degree at most six has at least 18 blue neighbours. Each of those vertices has at least eight red neighbours within that set. A local triangle versus triangle-free argument gives the needed obstruction without importing the histogram search.
 
 Original project sources and verification scripts are provided under [Apache-2.0](LICENSE). Third-party code retains its notices and terms, including the Leaps in Bounds MIT licence and the native-trust Apache-2.0 licence. The preprint is a separate work.
-
-## Argument and provenance
-
-Avoidance gives red and blue page caps 2 and 9. Degree reductions and six long-cycle cases eliminate maximum degree at least ten. In the remaining case degrees are eight or nine. The edge counts are 109 (19 checked CNF cells), 110 (five residual two-pivot designs), 111 (triangle and path quotients) and 112 (indexed local checks). Coverage and the implications from avoiding graphs are part of the Lean proof. Integer cuts and weighted certificates are checked within Lean. An LP solver is not a trusted oracle.
 
 The result was stated in Yuxuan Xu, [The exact book Ramsey number R(B3, B10) = 25, v1](https://doi.org/10.5281/zenodo.25012802). The Lean proof uses different finite reductions from the archived computational argument. AI agents contributed to discovery, search, certificates, formalization, debugging, checks and documentation. The lower witness is [himin397's published construction](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-lower-25.yml). See the [v1 disclosure](https://github.com/Anchen-AI4Math/book-ramsey/blob/e4cb3dd4340119f975ae16d3178c5628efdf7042/publication/v1/ai-assistance.md).
 

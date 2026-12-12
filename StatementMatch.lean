@@ -1,4 +1,7 @@
-import LeapsInBounds.Statements.BookRamsey
+module
+public import LeapsInBounds.Statements.BookRamsey
+@[expose] public section
+
 
 theorem Review.matchUpper :
     LeapsInBounds.BookRamsey.UpperBound 3 10 25 ↔
