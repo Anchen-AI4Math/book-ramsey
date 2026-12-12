@@ -66,7 +66,7 @@ theorem outside_count (hx : x ∈ S i) : ct r x (O i) = ct r x (S i) := by
   have m := h.mix i x hx i
   have f := h.tr i x hx
   rw [far_self, if_neg (by decide : ¬ false = true)] at m
-  have ht : T = O i ∪ (T ∩ col i) := by ext; simp [O]; tauto
+  have ht : T = O i ∪ (T ∩ col i) := by ext; simp [O]
   have ds : Disjoint (S i) (T ∩ col i) := (dST i).mono_right Finset.inter_subset_left
   have dt : Disjoint (O i) (T ∩ col i) := by
     exact Finset.disjoint_left.mpr fun w hw hm => (Finset.mem_sdiff.mp hw).2 (Finset.mem_inter.mp hm).2

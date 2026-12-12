@@ -85,7 +85,7 @@ theorem frequency_count (q : QModel) (hlen : q.M.length = q.n) (t : ℕ) :
     simp [List.getD_eq_getElem?_getD, hi, v, List.Vector.get]
   unfold QModel.frequency
   simp_rw [hv]
-  exact congrArg Nat.cast (Fin.card_filter_univ_eq_vector_get_eq_count t v)
+  exact congrArg Nat.cast (Fin.card_filter_univ_eq_vector_get_eq_count t v).symm
 
 theorem realize_raw (h : Avoiding 2 9 A) (d : ∀ u, deg A u = 8 ∨ deg A u = 9)
     (a : Fin 5 ≃ {u // u ∈ lowVertices A}) (K : List ℕ)
