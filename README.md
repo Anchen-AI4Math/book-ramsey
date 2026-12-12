@@ -2,11 +2,11 @@
 
 [![DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25012801.svg)](https://doi.org/10.5281/zenodo.25012801)
 
-**[Lean 4.33.1 证明与复现指南 · Lean proof and reproduction](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a)** · [精确值定理](https://github.com/Anchen-AI4Math/book-ramsey/blob/068ff6645bf2dc1f4b52623711766e7d8211fe8a/RamseyExact.lean) · [下载源码 ZIP](https://github.com/Anchen-AI4Math/book-ramsey/archive/068ff6645bf2dc1f4b52623711766e7d8211fe8a.zip)
+**[Lean 4.33.1 证明与复现指南 · Lean proof and reproduction](https://github.com/Anchen-AI4Math/book-ramsey/tree/b2cd642646c5e1f86819aacd60e81bf506b7e814)** · [精确值定理](https://github.com/Anchen-AI4Math/book-ramsey/blob/b2cd642646c5e1f86819aacd60e81bf506b7e814/RamseyExact.lean) · [下载源码 ZIP](https://github.com/Anchen-AI4Math/book-ramsey/archive/b2cd642646c5e1f86819aacd60e81bf506b7e814.zip)
 
-[论文 v2](https://doi.org/10.5281/zenodo.25126662) 补充了完整的 Lean 形式化与可迁移的证明方法。论文 v1 给出 **R(B₃,B₁₀) = 25** 的计算机辅助证明。后续 Lean 证明已覆盖 24 点下界和 25 点上界。点击上方链接即可打开固定源码，解压后在包含 `RamseyExact.lean` 的目录中按指南运行。109 边分支保留 19 个分类，由 Lean 生成公式并检查精简后的反驳。
+[论文 v2](https://doi.org/10.5281/zenodo.25126662) 补充了完整的 Lean 形式化与可迁移的证明方法。论文 v1 给出 **R(B₃,B₁₀) = 25** 的计算机辅助证明。后续 Lean 证明已覆盖 24 点下界和 25 点上界。点击上方链接即可打开固定源码，解压后在包含 `RamseyExact.lean` 的目录中按指南运行。当前源码包含 109、111 和 112 边的压缩证书。精确值定理的本地依赖共 1,127 个 Lean 文件，按 LF 计 10,430,364 字节。
 
-The [compact Lean snapshot](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) proves both bounds. The author-side incremental checks passed with previously built imports. An independent verification of this release is pending. The v1 computational evidence remains available below.
+The [compact Lean snapshot](https://github.com/Anchen-AI4Math/book-ramsey/tree/b2cd642646c5e1f86819aacd60e81bf506b7e814) proves both bounds. The current proof reconstructs the 111-edge triangle certificates and the 112-edge index from compact hints. [The snapshot cited in v2](https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a) remains available. The new snapshot passed incremental author checks with previously built imports. Independent verification is pending. The v1 computational evidence remains available below.
 
 - **论文与引用：** [Zenodo v2 DOI（最新版）](https://doi.org/10.5281/zenodo.25126662) · [Zenodo v1 DOI](https://doi.org/10.5281/zenodo.25012802) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.book-ramsey-number-three-ten) · [v1 PDF](publication/v1/paper.pdf) · [CITATION.cff](CITATION.cff)
 - **25 点证书：** [v1-proof-data](https://github.com/Anchen-AI4Math/book-ramsey/releases/tag/v1-proof-data) · [离线复现步骤](publication/v1/reproducibility.md) · [分类结果表](publication/v1/computational-results.csv)
