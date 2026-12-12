@@ -1,0 +1,30 @@
+# R(B₃, B₁₀) = 25 · Lean proof for review
+
+This standalone snapshot contains the Lean sources needed for the theorem and its checks. The target for Leaps in Bounds is **Review.bookUpper** in [Solution.lean](Solution.lean). Its type expands UpperBound 3 10 25 using only Mathlib. A book needs a spine and distinct common neighbours. Edges among the pages are unrestricted. [StatementMatch.lean](StatementMatch.lean) proves both matches by Iff.rfl. The statement file corresponds to [the platform definition](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/formal/LeapsInBounds/Statements/BookRamsey.lean), Git blob 2193ea36bccd9a0f6f19aebd678a397e978b5004.
+
+[RamseyExact.lean](RamseyExact.lean) proves BookRamsey.ramsey_3_10 without hypotheses. The internal Ramsey number is the infimum over forcing orders for symmetric loopless Boolean colourings. [TenDesigns.lean](TenDesigns.lean) bridges to simple graphs. The independent formulation in [Challenge.lean](Challenge.lean) asks for the upper statement on 25 and a simultaneous avoidance witness on 24. It imports only Mathlib. Its two holes belong exclusively to the specification. Solution does not import Challenge.
+
+## Reproduce
+
+On Linux use elan, Python 3.10+, Git and GNU timeout. Review sources before running in an isolated environment. Use Lean 4.33.1 and Mathlib 0df444a360eaa60ab8c11dca51a86af692955474. From this directory in a clean checkout run
+
+```sh
+lake exe cache get
+bash verify.sh
+```
+
+The default Lake target alone is insufficient. The scheduler builds 1,163 local modules including the audit, with per-module and overall timeouts. Start with 6 workers and allow 96–128 GiB RAM and at least a day as a planning provision. Neither the total time nor aggregate peak is established. Individual children have exceeded 13 GiB. Reduce REPLAY_JOBS for smaller hosts. REPLAY_BUDGET is a scheduling weight, not a memory limit. To resume, rerun the same command retaining .lake/replay and .lake/build together under unchanged inputs. Never resume untrusted checkpoints.
+
+## Scope of the reported check
+
+On 2026-12-12 an AI agent working for Anchen0823 checked the roots **incrementally** on Linux aarch64 with previously compiled dependencies. The final sequence in verify.sh can be run with `bash verify.sh --incremental` after building those dependencies. The two root compilations and leanchecker replays passed. [Check.lean](Check.lean) compared theorem types across separately imported environments and traversed 275,397 constants from both solution declarations. [ExactDependencies.lean](ExactDependencies.lean) traced 275,445 constants from the numeric theorem. Only propext, Classical.choice and Quot.sound occurred. These checks trust imported binaries and shared constant names. The separate cold run was interrupted. No full cold verification, external Comparator run, third-party review or registry acceptance is claimed.
+
+For an independent comparison, review the Mathlib statements and Lake configuration first in a separate clean checkout. [comparator.json](comparator.json) targets both bounds with no definition holes. The standalone Comparator v4.33.0 and its locked lean4export are candidates for rebuilding under 4.33.1. Compatibility and resource requirements remain untested. Do not present this configuration as the author checker.
+
+## Argument and provenance
+
+Avoidance gives red and blue page caps 2 and 9. Degree reductions and six long-cycle cases eliminate maximum degree at least ten. In the remaining case degrees are eight or nine. The edge counts are 109 (19 checked CNF cells), 110 (five residual two-pivot designs), 111 (triangle and path quotients) and 112 (indexed local checks). Coverage and the implications from avoiding graphs are part of the Lean proof. Integer cuts and weighted certificates are checked within Lean. An LP solver is not a trusted oracle.
+
+The result was stated in Yuxuan Xu, [The exact book Ramsey number R(B3, B10) = 25, v1](https://doi.org/10.5281/zenodo.25012802). The Lean proof uses different finite reductions from the archived computational argument. AI agents contributed to discovery, search, certificates, formalization, debugging, checks and documentation. The lower witness is [himin397's published construction](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-lower-25.yml). See the [v1 disclosure](https://github.com/Anchen-AI4Math/book-ramsey/blob/e4cb3dd4340119f975ae16d3178c5628efdf7042/publication/v1/ai-assistance.md).
+
+We use the platform statement and weighted-triangle library, including its deficit identity. See [BookRamseyWeighted](LeapsInBounds/Proofs/BookRamseyWeighted.lean) for the method's origins, [MIT notice](LeapsInBounds/LICENSE) and [native-trust provenance and modifications](LeapsInBounds/Vendor/NativeTrust/NOTICE.md). Ruslan Varfolomeev's public work on book bounds and degree histograms informed the investigation. His [upper bound 26](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-upper-26.yml) is a separate result. No endorsement is implied.

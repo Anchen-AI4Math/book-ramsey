@@ -1,0 +1,23 @@
+module
+public import LeapsInBounds.Proofs.BookRamseyDefectPathAC
+
+@[expose] public section
+namespace LeapsInBounds.Proofs.BookRamseyDefectQuotient.PathPair.Project
+set_option maxHeartbeats 40000000
+set_option maxRecDepth 8192
+
+def test10_4 : Cert :=
+  Cert.unary 3 <| Cert.unary 4 <| Cert.unary 5 <| Cert.unary 9 <| Cert.unary 10 <| Cert.unary 11 <| Cert.prune 8 12 <| Cert.prune 4 12 <| Cert.prune 6 4 <| Cert.prune 7 4 <| Cert.prune 11 4 <| Cert.prune 5 9 <| Cert.prune 0 12 <| Cert.prune 5 10 <| Cert.prune 4 9 <| Cert.prune 8 4 <| Cert.prune 0 8 <| Cert.prune 5 4 <| Cert.prune 1 9 <| Cert.prune 2 9 <| Cert.prune 11 5 <| Cert.prune 6 0 <| Cert.prune 7 0 <| Cert.prune3 0 4 12 <| Cert.prune 1 0 <| Cert.prune 6 0 <| Cert.prune 7 0 <| Cert.prune 9 0 <| Cert.prune 9 1 <| Cert.prune 3 9 <| Cert.prune 10 9 <| Cert.prune 11 9 <| Cert.prune3 8 4 12 <| Cert.prune 2 8 <| Cert.prune 6 8 <| Cert.prune 7 8 <| Cert.prune 5 8 <| Cert.prune 1 8 <| Cert.prune 5 6 <| Cert.prune 5 7 <| Cert.prune 11 5 <| Cert.prune 3 5 <| Cert.prune3 6 4 12 <| Cert.prune 0 6 <| Cert.prune3 7 4 12 <| Cert.prune 0 7 <| Cert.branch 0 [
+    Cert.prune 10 0 <| Cert.prune 1 0 <| Cert.prune 11 0 <| Cert.prune 3 10 <| Cert.prune 2 3 <| Cert.branch 9 [
+    Cert.prune 1 9 <| Cert.prune 2 9 <| Cert.prune 10 9 <| Cert.prune 2 10 <| Cert.prune 11 9 <| Cert.prune 2 11 <| Cert.prune 11 1 <| Cert.prune 3 11 <| Cert.prune 8 3 <| Cert.prune3 1 0 9 <| Cert.empty 1,
+    Cert.prune 2 9 <| Cert.prune 1 9 <| Cert.prune 10 9 <| Cert.prune 2 10 <| Cert.prune 1 10 <| Cert.prune 3 2 <| Cert.prune 8 2 <| Cert.prune 1 8 <| Cert.prune 11 3 <| Cert.prune 1 11 <| Cert.prune 6 1 <| Cert.prune 7 1 <| Cert.prune3 2 1 9 <| Cert.empty 2],
+    Cert.prune 11 0 <| Cert.prune 1 0 <| Cert.prune 10 0 <| Cert.prune 3 11 <| Cert.prune 2 3 <| Cert.branch 9 [
+    Cert.prune 1 9 <| Cert.prune 2 9 <| Cert.prune 11 9 <| Cert.prune 2 11 <| Cert.prune 10 9 <| Cert.prune 2 10 <| Cert.prune 10 1 <| Cert.prune 3 10 <| Cert.prune 8 3 <| Cert.prune3 1 0 9 <| Cert.empty 1,
+    Cert.prune 2 9 <| Cert.prune 1 9 <| Cert.prune 11 9 <| Cert.prune 2 11 <| Cert.prune 1 11 <| Cert.prune 3 2 <| Cert.prune 8 2 <| Cert.prune 1 8 <| Cert.prune 10 3 <| Cert.prune 1 10 <| Cert.prune 6 1 <| Cert.prune 7 1 <| Cert.prune3 2 1 9 <| Cert.empty 2]]
+
+theorem ok10_4 :
+    check twelve[10] (allowed twelve[10] sideE[0] sideD[4]) test10_4 = true := by
+  decide +kernel
+
+#print axioms ok10_4
+end LeapsInBounds.Proofs.BookRamseyDefectQuotient.PathPair.Project

@@ -1,0 +1,21 @@
+module
+public import LeapsInBounds.Proofs.BookRamseyDefectPathTables68
+
+@[expose] public section
+namespace LeapsInBounds.Proofs.BookRamseyDefectQuotient.PathPair.Project
+
+set_option maxHeartbeats 80000000
+set_option maxRecDepth 8192
+
+def ac503A : Front :=
+  Front.close (Cert.unary 1 <| Cert.unary 3 <| Cert.unary 4 <| Cert.unary 5 <| Cert.unary 8 <| Cert.unary 9 <| Cert.unary 10 <| Cert.unary 11 <| Cert.prune 6 12 <| Cert.prune 7 12 <| Cert.prune 0 12 <| Cert.prune 2 12 <| Cert.prune 1 6 <| Cert.prune 1 7 <| Cert.prune 5 10 <| Cert.prune 11 4 <| Cert.prune 0 6 <| Cert.prune 0 7 <| Cert.prune 6 7 <| Cert.prune 7 6 <| Cert.prune 5 11 <| Cert.prune 11 5 <| Cert.branch 6 [
+Cert.prune 2 6 <| Cert.prune 3 6 <| Cert.prune 5 6 <| Cert.prune 7 6 <| Cert.prune 4 6 <| Cert.prune 5 7 <| Cert.prune 3 7 <| Cert.prune 2 7 <| Cert.prune 4 7 <| Cert.prune3 12 6 7 <| Cert.empty 12,
+Cert.prune 2 6 <| Cert.prune 3 6 <| Cert.prune 5 6 <| Cert.prune 7 6 <| Cert.prune 3 7 <| Cert.prune 2 7 <| Cert.prune 4 6 <| Cert.prune 5 7 <| Cert.prune 4 7 <| Cert.prune 3 4 <| Cert.prune3 12 6 7 <| Cert.empty 12,
+Cert.prune 2 6 <| Cert.prune 3 6 <| Cert.prune 5 6 <| Cert.prune 7 6 <| Cert.prune 4 6 <| Cert.prune 3 7 <| Cert.prune 2 7 <| Cert.prune 4 7 <| Cert.prune 5 7 <| Cert.prune 3 4 <| Cert.prune3 12 6 7 <| Cert.empty 12,
+Cert.prune 2 6 <| Cert.prune 3 6 <| Cert.prune 5 6 <| Cert.prune 7 6 <| Cert.prune 3 7 <| Cert.prune 2 7 <| Cert.prune 4 6 <| Cert.prune 4 7 <| Cert.prune 5 7 <| Cert.prune3 12 6 7 <| Cert.empty 12])
+
+theorem verified503A : pass twelve[5] [[6404, 5664, 1609, 2452, 584, 386, 4372, 4648, 1129, 2198, 262, 521, 195], [5636, 4896, 2441, 1236, 776, 2114, 4392, 4620, 1110, 2195, 265, 548, 195], [7172, 4880, 2441, 1636, 194, 776, 4376, 4628, 1126, 2218, 265, 517, 195], [5636, 6416, 1225, 2852, 578, 392, 4372, 4644, 1130, 2201, 261, 522, 195], [5636, 6416, 2441, 1636, 578, 392, 4376, 4644, 1126, 2201, 265, 518, 195], [5380, 6664, 2641, 1442, 388, 584, 4388, 6168, 601, 1318, 521, 134, 195], [6660, 4872, 1425, 1250, 580, 2312, 4376, 6156, 614, 1299, 524, 161, 195], [5380, 6408, 2705, 1634, 324, 648, 4376, 5156, 595, 2348, 137, 518, 195], [5636, 6408, 2449, 1634, 580, 392, 4376, 5156, 614, 2329, 137, 518, 195], [5636, 5384, 2449, 2722, 580, 328, 4400, 5132, 614, 2329, 131, 524, 195], [6404, 5640, 1617, 2466, 388, 584, 4388, 4632, 1113, 2214, 262, 521, 195], [5636, 6408, 2449, 1634, 580, 392, 4376, 4644, 1126, 2201, 265, 518, 195]]
+    (allowed twelve[5] sideD[0] sideD[3]) ac503A = true := by decide +kernel
+
+#print axioms verified503A
+end LeapsInBounds.Proofs.BookRamseyDefectQuotient.PathPair.Project
