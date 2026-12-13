@@ -14,12 +14,12 @@ lake env bash -euc '
   export LEAN_PATH="$PWD/.lake/build/lib/lean:$LEAN_PATH"
   timeout 300 lean -o .lake/build/lib/lean/Challenge.olean Challenge.lean
   timeout 300 lean StatementMatch.lean
-  timeout 300 lean -o .lake/build/lib/lean/RamseyExact.olean RamseyExact.lean
+  timeout 300 lean -o .lake/build/lib/lean/LeapsInBounds/Proofs/Book310/RamseyExact.olean LeapsInBounds/Proofs/Book310/RamseyExact.lean
   timeout 300 lean AuditRamseyExact.lean
-  timeout 300 leanchecker RamseyExact
+  timeout 300 leanchecker LeapsInBounds.Proofs.Book310.RamseyExact
   timeout 600 lean --run ExactDependencies.lean
-  timeout 300 lean -o .lake/build/lib/lean/Solution.olean Solution.lean
-  timeout 300 leanchecker Solution
+  timeout 300 lean -o .lake/build/lib/lean/LeapsInBounds/Proofs/Book310/Solution.olean LeapsInBounds/Proofs/Book310/Solution.lean
+  timeout 300 leanchecker LeapsInBounds.Proofs.Book310.Solution
   timeout 600 lean --run Check.lean
   timeout 600 lean -s65536 Compact109Rejects.lean
 '

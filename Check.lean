@@ -10,7 +10,7 @@ open Lean
 def main : IO Unit := do
   initSearchPath (← findSysroot)
   let c ← importModules #[{module := `Challenge}] {}
-  let s ← importModules #[{module := `Solution}] {}
+  let s ← importModules #[{module := `LeapsInBounds.Proofs.Book310.Solution}] {}
   let sol := s.checked.get
   let mut work := []
   for n in [`Review.bookUpper, `Review.bookLower] do

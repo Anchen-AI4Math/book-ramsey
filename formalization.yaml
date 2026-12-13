@@ -45,7 +45,7 @@ sources:
 related_formalizations:
   - id: https://github.com/Anchen-AI4Math/book-ramsey/tree/068ff6645bf2dc1f4b52623711766e7d8211fe8a
     relationship: supersedes
-    note: This is a toolchain and module-system port of the same Lean 4.33.1 proof.
+    note: This port reorganizes module paths and compresses the 111-edge and 112-edge cases.
 status:
   scope: Both bounds for this exact value. No classification of all extremal colourings is claimed.
   sorry_count: 0
@@ -66,19 +66,20 @@ fidelity:
 review:
   status: self-assessed
   notes: >-
-    Author-side incremental checks passed on the 4.33.1 predecessor.
-    The current 4.36.0 port requires its own verification. No independent review is claimed.
+    The 4.36.0 predecessor passed a clean project build and author audits.
+    This layout places every local proof module in the platform checker replay scope.
+    No independent review is claimed.
 alignment:
   namespace: Review
   statements:
     - source: Theorem 1 and the 24-vertex construction
       lean: Review.bookLower
-      module: Solution
+      module: LeapsInBounds.Proofs.Book310.Solution
       status: formalized
       note: An avoiding graph on 24 vertices.
     - source: Theorem 1
       lean: Review.bookUpper
-      module: Solution
+      module: LeapsInBounds.Proofs.Book310.Solution
       status: formalized
       note: Every graph on 25 vertices has one of the required books.
 acknowledgements: See README for prior work and third-party code notices.

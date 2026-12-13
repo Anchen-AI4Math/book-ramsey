@@ -1,5 +1,5 @@
 module
-public import RamseyExact
+public import LeapsInBounds.Proofs.Book310.RamseyExact
 @[expose] public section
 
 

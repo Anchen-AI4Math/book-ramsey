@@ -1,6 +1,6 @@
 module
 
-public import LeapsInBounds.Vendor.NativeTrust.LratBits
+public import LeapsInBounds.Proofs.Book310.NativeTrust.LratBits
 
 @[expose] public section
 

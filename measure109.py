@@ -3,10 +3,10 @@ from verify_closure import closure, source
 
 
 def main():
-    deps, _, _ = closure(["RamseyExact"])
+    deps, _, _ = closure(["LeapsInBounds.Proofs.Book310.RamseyExact"])
     root = "LeapsInBounds.Proofs.SevenLowFinish"
     other = set()
-    stack = ["RamseyExact"]
+    stack = ["LeapsInBounds.Proofs.Book310.RamseyExact"]
     while stack:
         m = stack.pop()
         if m != root and m not in other:

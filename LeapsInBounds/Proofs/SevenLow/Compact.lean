@@ -1,7 +1,7 @@
 module
 
 public import LeapsInBounds.Proofs.SevenLowGood
-public import LeapsInBounds.Vendor.NativeTrust.LratAdapter
+public import LeapsInBounds.Proofs.Book310.NativeTrust.LratAdapter
 
 @[expose] public section
 

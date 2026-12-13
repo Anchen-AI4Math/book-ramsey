@@ -1,6 +1,6 @@
 {
   "challenge_module": "Challenge",
-  "solution_module": "Solution",
+  "solution_module": "LeapsInBounds.Proofs.Book310.Solution",
   "theorem_names": [
     "Review.bookUpper",
     "Review.bookLower"

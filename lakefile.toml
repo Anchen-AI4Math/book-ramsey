@@ -1,5 +1,5 @@
 name = "bookramsey"
-defaultTargets = ["Challenge", "Solution"]
+defaultTargets = ["Challenge", "LeapsInBounds"]
 
 [[require]]
 name = "mathlib"
@@ -8,10 +8,8 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "LeapsInBounds"
+roots = ["LeapsInBounds.Proofs.Book310.Solution"]
+globs = ["LeapsInBounds.+"]
 
 [[lean_lib]]
 name = "Challenge"
-
-[[lean_lib]]
-name = "Solution"
-roots = ["Solution", "RamseyExact", "TwoDesigns", "SevenDesigns", "EightDesigns", "NineDesigns", "TenDesigns", "Platform", "BookRamsey", "SamplingIdentities"]

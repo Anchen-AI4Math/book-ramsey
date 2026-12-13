@@ -1,6 +1,6 @@
 # `native-trust` LRAT addon, vendored
 
-`LeapsInBounds/Vendor/NativeTrust/` carries three files from
+`LeapsInBounds/Proofs/Book310/NativeTrust/` carries three files from
 
 * https://github.com/tejasvi/native-trust
 * commit `903d989f4b1057ab97c7ed5b7cd7bd78e4c3bc28` (NativeTrust 1.1.0, 2026-10-30)
@@ -26,14 +26,14 @@ makes unit — computed by compiled code, rechecked by the kernel.
 `LratBitsSound` proves that `checkBits F acts = true` implies no assignment satisfies every
 clause of `F`, using only core lemmas. `LratAdapter` is the 12-line bridge from that statement
 to core's `Std.Sat.CNF.Unsat`; the `adapter-4.31` flavour is the one that matches Lean 4.31 to
-4.34, and this project is on 4.33.1.
+4.34, and the original project used 4.33.1. The current port uses 4.36.0.
 
 The rest of `native-trust` — the bit-blaster (`BitsKernel.lean`, `BvdKC.lean`) and
 `AxCheck.lean` — is **not** vendored. Only the LRAT checker is used.
 
 ## Exact local changes
 
-Nothing about a definition, a statement or a proof is changed. The upstream files were
+The new location lets the platform checker replay these declarations. The upstream files were
 non-`module` files and are imported from `module` files here, which Lean forbids, so:
 
 1. a `module` line is added at the top of each file;

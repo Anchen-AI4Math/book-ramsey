@@ -1,5 +1,5 @@
 module
-public import NineDesigns
+public import LeapsInBounds.Proofs.Book310.NineDesigns
 public import LeapsInBounds.Proofs.BookRamseyDefectContactClose
 @[expose] public section
 

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "book-ramsey-3-10-upper-25",
+    "statementModule": "LeapsInBounds.Statements.BookRamsey",
+    "statement": "LeapsInBounds.BookRamsey.UpperBound",
+    "args": [
+      3,
+      10,
+      25
+    ],
+    "proofModule": "LeapsInBounds.Proofs.Book310.Solution",
+    "theorem": "Review.bookUpper"
+  },
+  {
+    "id": "book-ramsey-3-10-lower-25",
+    "statementModule": "LeapsInBounds.Statements.BookRamsey",
+    "statement": "LeapsInBounds.BookRamsey.LowerBound",
+    "args": [
+      3,
+      10,
+      25
+    ],
+    "proofModule": "LeapsInBounds.Proofs.Book310.Solution",
+    "theorem": "Review.bookLower"
+  },
+  {
+    "id": "book-ramsey-3-10-upper-24",
+    "statementModule": "LeapsInBounds.Statements.BookRamsey",
+    "statement": "LeapsInBounds.BookRamsey.UpperBound",
+    "args": [
+      3,
+      10,
+      24
+    ],
+    "proofModule": "LeapsInBounds.Proofs.Book310.Solution",
+    "theorem": "Review.bookUpper"
+  },
+  {
+    "id": "book-ramsey-3-10-lower-26",
+    "statementModule": "LeapsInBounds.Statements.BookRamsey",
+    "statement": "LeapsInBounds.BookRamsey.LowerBound",
+    "args": [
+      3,
+      10,
+      26
+    ],
+    "proofModule": "LeapsInBounds.Proofs.Book310.Solution",
+    "theorem": "Review.bookLower"
+  }
+]

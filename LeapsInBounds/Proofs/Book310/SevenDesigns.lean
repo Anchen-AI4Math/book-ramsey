@@ -1,5 +1,5 @@
 module
-public import EightDesigns
+public import LeapsInBounds.Proofs.Book310.EightDesigns
 public import LeapsInBounds.Proofs.BookRamseyDefectShapeClose
 @[expose] public section
 

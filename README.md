@@ -1,8 +1,54 @@
-# R(B₃, B₁₀) = 25 · Palomar candidate
+# R(B₃, B₁₀) = 25 · Leaps in Bounds replay
 
-This standalone Lean 4.36.0 port targets the exact book Ramsey number. Its [4.33.1 predecessor](https://github.com/Anchen-AI4Math/book-ramsey/tree/b2cd642646c5e1f86819aacd60e81bf506b7e814) has an author-side incremental check. The port needs separate verification. Compare [Challenge.lean](Challenge.lean) with [Solution.lean](Solution.lean) using [comparator.json](comparator.json). From a clean checkout use `lake exe cache get` and `lake build Challenge Solution`. The pinned reusable workflow runs the full Palomar mechanical preflight.
+[Upper and lower bounds](LeapsInBounds/Proofs/Book310/Solution.lean) · [Exact value](LeapsInBounds/Proofs/Book310/RamseyExact.lean) · [Requests and controls](replays/book-ramsey-3-10.json) · [Reproduction script](replays/check.py)
 
-## What changed in this candidate
+For any graph on 25 vertices, the graph contains a book with three pages or its complement contains one with ten pages. The 24-vertex witness gives the matching lower bound. The two statements in the solution use only Mathlib vocabulary.
+
+## Reproduce the native check
+
+Start with a fresh LF checkout of the exact commit cited by the certificate on a Linux host with elan, Python 3, Git and GNU timeout. Use an isolated environment for third-party code. From the directory containing `lean-toolchain` run
+
+```bash
+set -eo pipefail
+lake exe cache get
+python3 -B replays/check.py 2>&1 | tee replay.log
+```
+
+The project pins Lean 4.36.0 and Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The [included checker](replays/check_lean.lean) is an unchanged copy of [Daniel Munro's checker](https://github.com/daniel-munro/leaps-in-bounds/blob/08b56cc03341816eb268e1358915c17fce95bf9b/scripts/check_lean.lean) under the [MIT licence](LeapsInBounds/LICENSE). The [trusted statement](LeapsInBounds/Statements/BookRamsey.lean) matches [the same upstream revision](https://github.com/daniel-munro/leaps-in-bounds/blob/08b56cc03341816eb268e1358915c17fce95bf9b/formal/LeapsInBounds/Statements/BookRamsey.lean). Compare both files and inspect the requests before running. The [input manifest](replays/inputs.sha256) lists the Lean sources, pinned build inputs, checker and request used for the replay.
+
+The central commands are
+
+```bash
+LEAN_NUM_THREADS=12 lake build +LeapsInBounds.Proofs.Book310.Solution:olean
+LEAN_NUM_THREADS=8 lake env lean -s65536 --run replays/check_lean.lean replays/book-ramsey-3-10.json
+```
+
+The wrapper gives the build and replay six hours each. Lake can reuse completed modules after an interruption in a trusted checkout. Kernel replay restarts at the beginning. The wrapper also [lists the actual imports](replays/modules.lean) and compares the local module names to the source tree. The only local module outside the replay prefix is the platform's BookRamsey statement. The other 1,127 local modules, including the LRAT reader, are under `LeapsInBounds.Proofs`.
+
+### Read the result
+
+The checker prints a JSON map of failures. Inspect the map even when its exit status is zero. The driver requires exactly the two intentional statement mismatches below. It rejects a missing negative control, a failure of either positive test or any other error.
+
+| Request | Submitted theorem | Expected result |
+|---|---|---|
+| UpperBound 3 10 25 | Review.bookUpper | Accepted |
+| LowerBound 3 10 25 | Review.bookLower | Accepted |
+| UpperBound 3 10 24 | Review.bookUpper | Rejected on type |
+| LowerBound 3 10 26 | Review.bookLower | Rejected on type |
+
+The checker replays declarations through the Lean kernel, compares types against the platform definitions and checks reachable axioms. Only `propext`, `Classical.choice` and `Quot.sound` are permitted. To inspect the two definitional equalities and the numeric theorem separately, run
+
+```bash
+lake env lean StatementMatch.lean
+lake env lean AuditRamseyExact.lean
+lake env lean --run ExactDependencies.lean
+```
+
+[Challenge.lean](Challenge.lean) is a separate specification and is outside the solution imports. The native checker uses the trusted upstream definitions directly. This package supports author-side attestation. Independent review and platform verification are separate decisions.
+
+## Relationship to the other proof versions
+
+This branch moves thirteen local modules of [the compact Lean 4.36.0 proof](https://github.com/Anchen-AI4Math/book-ramsey/tree/16ef84dd95b4cbc7cc7a1843e0a4fbdca74ca4f3) under the replay prefix. The Lean changes are confined to module paths, import statements and the corresponding module names in two audit programs. The statements and proof terms in the sources are unchanged. The [Lean 4.33.1 compact version](https://github.com/Anchen-AI4Math/book-ramsey/tree/b2cd642646c5e1f86819aacd60e81bf506b7e814) remains available.
 
 The 111-edge triangle proof reconstructs cuts, trees and orbit witnesses for the same 766 layouts. For 112 edges, Lean regenerates the sorted index from 828 rows and checks the resulting certificate tree. The [published v2 paper](https://doi.org/10.5281/zenodo.25126662) cites the earlier 109-only compression.
 
@@ -22,4 +68,4 @@ Original project sources and verification scripts are provided under [Apache-2.0
 
 The result was stated in Yuxuan Xu, [The exact book Ramsey number R(B3, B10) = 25, v1](https://doi.org/10.5281/zenodo.25012802). The Lean proof uses different finite reductions from the archived computational argument. AI agents contributed to discovery, search, certificates, formalization, debugging, checks and documentation. The lower witness is [himin397's published construction](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-lower-25.yml). See the [v1 disclosure](https://github.com/Anchen-AI4Math/book-ramsey/blob/e4cb3dd4340119f975ae16d3178c5628efdf7042/publication/v1/ai-assistance.md).
 
-We use the platform statement and weighted-triangle library, including its deficit identity. See [BookRamseyWeighted](LeapsInBounds/Proofs/BookRamseyWeighted.lean) for the method's origins, [MIT notice](LeapsInBounds/LICENSE) and [native-trust provenance and modifications](LeapsInBounds/Vendor/NativeTrust/NOTICE.md). Ruslan Varfolomeev's public work on book bounds and degree histograms informed the investigation. His [upper bound 26](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-upper-26.yml) is a separate result. No endorsement is implied.
+We use the platform statement and weighted-triangle library, including its deficit identity. See [BookRamseyWeighted](LeapsInBounds/Proofs/BookRamseyWeighted.lean) for the method's origins, [MIT notice](LeapsInBounds/LICENSE) and [native-trust provenance and modifications](LeapsInBounds/Proofs/Book310/NativeTrust/NOTICE.md). Ruslan Varfolomeev's public work on book bounds and degree histograms informed the investigation. His [upper bound 26](https://github.com/daniel-munro/leaps-in-bounds/blob/23affb42e8931919f3fd8fb55c8f5c6eae10157e/certificates/book-ramsey/book-ramsey-3-10-upper-26.yml) is a separate result. No endorsement is implied.

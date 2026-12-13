@@ -1,5 +1,5 @@
 module
-public import SevenDesigns
+public import LeapsInBounds.Proofs.Book310.SevenDesigns
 public import LeapsInBounds.Proofs.BookRamseyDefectFinish110
 @[expose] public section
 

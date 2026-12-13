@@ -3,11 +3,11 @@ from verify_closure import closure, source
 
 
 def main():
-    graph, _, _ = closure(["RamseyExact"])
+    graph, _, _ = closure(["LeapsInBounds.Proofs.Book310.RamseyExact"])
     base = "LeapsInBounds.Proofs.BookRamseyDefectTr"
     root = base + "iangleClose"
     other = set()
-    stack = ["RamseyExact"]
+    stack = ["LeapsInBounds.Proofs.Book310.RamseyExact"]
     while stack:
         m = stack.pop()
         if m != root and m not in other:

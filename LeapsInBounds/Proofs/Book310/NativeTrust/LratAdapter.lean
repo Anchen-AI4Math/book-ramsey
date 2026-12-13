@@ -1,7 +1,7 @@
 module
 
-public import LeapsInBounds.Vendor.NativeTrust.LratBits
-public import LeapsInBounds.Vendor.NativeTrust.LratBitsSound
+public import LeapsInBounds.Proofs.Book310.NativeTrust.LratBits
+public import LeapsInBounds.Proofs.Book310.NativeTrust.LratBitsSound
 public import Std.Sat.CNF
 public import LeapsInBounds.Proofs.RupClause
 

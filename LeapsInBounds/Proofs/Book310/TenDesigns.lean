@@ -4,7 +4,7 @@ public import LeapsInBounds.Proofs.BookRamseyDegreeTenFinish
 public import LeapsInBounds.Proofs.BookRamseyDefectPentaForkJoin
 public import LeapsInBounds.Proofs.OneLow112.Finish112
 public import LeapsInBounds.Proofs.BookRamseyDefectFour
-public import Platform
+public import LeapsInBounds.Proofs.Book310.Platform
 @[expose] public section
 
 

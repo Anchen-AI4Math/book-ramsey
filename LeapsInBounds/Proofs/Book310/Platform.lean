@@ -1,12 +1,12 @@
 module
-public import BookRamsey
+public import LeapsInBounds.Proofs.Book310.BookRamsey
 public import LeapsInBounds.Proofs.BookRamsey310
 public import LeapsInBounds.Proofs.BookRamseyCover
 public import LeapsInBounds.Proofs.BookRamseyPaperCounts
 public import LeapsInBounds.Proofs.BookRamseyMaxNine
 public import LeapsInBounds.Proofs.BookRamsey310Classification
 public import LeapsInBounds.Proofs.BookRamseyUpper25
-public import SamplingIdentities
+public import LeapsInBounds.Proofs.Book310.SamplingIdentities
 @[expose] public section
 
 

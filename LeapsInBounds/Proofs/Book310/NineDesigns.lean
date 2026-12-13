@@ -1,5 +1,5 @@
 module
-public import TenDesigns
+public import LeapsInBounds.Proofs.Book310.TenDesigns
 public import LeapsInBounds.Proofs.BookRamseyDefectDoubleClose
 @[expose] public section
 

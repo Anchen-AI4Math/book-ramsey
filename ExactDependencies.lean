@@ -11,7 +11,7 @@ open Lean
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{module := `RamseyExact}] {}
+  let env ← importModules #[{module := `LeapsInBounds.Proofs.Book310.RamseyExact}] {}
   let kernelEnv := env.checked.get
   let mut todo := [`BookRamsey.ramsey_3_10]
   let mut seen : NameSet := {}
