@@ -85,7 +85,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs-only", action="store_true",
                         help="Only inspect pinned inputs. Does not check any theorem.")
+    parser.add_argument("--replay-seconds", type=int, default=172800,
+                        help="Kernel replay time limit in seconds (default 172800, i.e. 48 h)")
     opts = parser.parse_args()
+    if opts.replay_seconds < 1:
+        parser.error("--replay-seconds must be positive")
     inputs()
     if opts.inputs_only:
         return
@@ -94,7 +98,7 @@ def main():
     require("version 4.36.0," in version, "Lean 4.36.0 required")
     run(["lake", "build", f"+{TARGET}:olean"], 21600, 12)
     scope(run(["lake", "env", "lean", "--run", "replays/modules.lean"], 300, 1, True))
-    result = run(["lake", "env", "lean", "-s65536", "--run", CHECKER, REQUEST], 21600, 8, True)
+    result = run(["lake", "env", "lean", "-s65536", "--run", CHECKER, REQUEST], opts.replay_seconds, 8, True)
     print(result, flush=True)
     inputs()
     verdict(result)

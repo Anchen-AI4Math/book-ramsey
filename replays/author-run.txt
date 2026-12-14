@@ -1,0 +1,6 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+build 2026-12-13T16:15:25.311373 ['lake', 'build', '+LeapsInBounds.Proofs.Book310.Solution:olean']
+{"stage": "build", "status": 0, "elapsed": 157.682, "cgroup_sampled_peak": 46983925760, "children_maxrss_kib": 6311684}
+replay 2026-12-13T16:18:03.042798 ['lake', 'env', 'lean', '-s65536', '--run', 'replays/check_lean.lean', 'replays/book-ramsey-3-10.json']
+{"stage": "replay", "status": 0, "elapsed": 79241.394, "cgroup_sampled_peak": 36075114496, "children_maxrss_kib": 24562216}
+UPPER 25 AND LOWER 25 PASSED. BOTH MISMATCH CONTROLS REJECTED.
